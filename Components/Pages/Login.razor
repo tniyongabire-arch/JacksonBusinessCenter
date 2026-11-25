@@ -1,0 +1,179 @@
+@page "/login"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@using Microsoft.JSInterop
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject JacksonBusinessCenter.Services.UserSessionService UserSession
+@inject IJSRuntime JS
+
+<div class="login-page">
+    @* Background y'ifoto yawe *@
+    <div class="login-bg"></div>
+
+    <div class="login-card-split">
+        @* ===== IBUMOSO - BLEU GRADIENT NKIYA IFOTO ===== *@
+        <div class="left-panel">
+            <div class="left-glow"></div>
+            <div class="left-content">
+                <div class="icon-box">
+                    <MudIcon Icon="@Icons.Material.Filled.BusinessCenter" Style="color:white; font-size:32px;" />
+                </div>
+                <div class="brand">
+                    <h1>JACKSON</h1>
+                    <h2>BUSINESS CENTER</h2>
+                </div>
+                <div class="brand-desc">
+                    Gestion Professionnelle<br/>
+                    Stock • Agences • Ventes
+                </div>
+                <div class="bottom-line"></div>
+            </div>
+        </div>
+
+        @* ===== IBURY0 - FORM WERA NKIYA IFOTO ===== *@
+        <div class="right-panel">
+            <h3 class="connexion-title">Connexion</h3>
+            <p class="connexion-sub">Entrez vos identifiants pour continuer</p>
+
+            @if (!string.IsNullOrEmpty(serverErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-4" Style="border-radius:12px;">@serverErrorMessage</MudAlert>
+            }
+
+            <div class="form-stack">
+                <MudTextField T="string" @bind-Value="username" Label="Nom d'utilisateur" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonOutline" Class="field-pro" />
+                
+                <MudTextField T="string" @bind-Value="password" Label="Mot de passe" Variant="Variant.Outlined" Margin="Margin.Dense" InputType="@passwordInputType" Adornment="Adornment.End" AdornmentIcon="@passwordButtonIcon" OnAdornmentClick="TogglePasswordVisibility" Class="field-pro" />
+
+                <MudButton Variant="Variant.Filled" OnClick="HandleLogin" Class="btn-connect">
+                    <MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Small" Class="mr-2" /> Se Connecter
+                </MudButton>
+            </div>
+
+            <div class="copy-right">© 2026 JACKSON BUSINESS CENTER</div>
+        </div>
+    </div>
+</div>
+
+<style>
+.login-page{position:fixed;top:0;left:0;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;z-index:99999;overflow:hidden;}
+.login-bg{position:absolute;top:0;left:0;width:100%;height:100%;background: radial-gradient(ellipse at center, #1a5f7a 0%, #0f3d4f 35%, #0a2a36 100%); z-index:0;}
+.login-bg::after{content:'';position:absolute;top:0;left:0;width:100%;height:100%;background: linear-gradient(135deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.3) 100%);}
+
+.login-card-split{position:relative;z-index:2;width:95%;max-width:850px;height:520px;display:flex;border-radius:22px;overflow:hidden;box-shadow: 0 30px 80px rgba(0,0,0,0.5);background:#fff;}
+.left-panel{width:42%;background: linear-gradient(180deg, #2a8aa5 0%, #1a5f7a 50%, #143d4e 100%);position:relative;display:flex;align-items:center;justify-content:center;padding:30px;}
+.left-glow{position:absolute;top:20%;left:50%;transform:translateX(-50%);width:200px;height:200px;background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);filter:blur(10px);}
+.left-content{text-align:center;position:relative;z-index:2;}
+.icon-box{width:80px;height:80px;margin:0 auto 30px auto;background: linear-gradient(135deg, #2fb5d2 0%, #1a8aa5 100%);border-radius:18px;display:flex;align-items:center;justify-content:center;box-shadow: 0 10px 30px rgba(0,0,0,0.3), 0 0 20px rgba(47,181,210,0.4);}
+.brand h1{color:#fff;font-size:32px;font-weight:900;letter-spacing:2px;margin:0;line-height:1;}
+.brand h2{color:#5ec8dd;font-size:13px;font-weight:700;letter-spacing:3.5px;margin:6px 0 0 0;}
+.brand-desc{margin-top:40px;color:rgba(255,255,255,0.75);font-size:13px;line-height:1.6;}
+.bottom-line{width:60px;height:3px;background: linear-gradient(90deg, #2fb5d2, transparent);margin:30px auto 0 auto;border-radius:2px;}
+
+.right-panel{width:58%;background:#ffffff;padding:50px 45px;display:flex;flex-direction:column;justify-content:center;}
+.connexion-title{font-size:26px;font-weight:800;color:#0f172a;margin:0 0 6px 0;}
+.connexion-sub{font-size:13px;color:#64748b;margin:0 0 28px 0;}
+.form-stack{display:flex;flex-direction:column;gap:18px;}
+
+/* ===== FIX NYAKURI - TEXT NOIR IBONEKA + AKAJISHO ===== */
+.field-pro{margin-bottom:4px;}
+.field-pro .mud-input-control{ background: #f1f5ff !important; border-radius:12px !important;}
+.field-pro .mud-input-slot{ background: #f1f5ff !important; border-radius:12px !important;}
+.field-pro .mud-input-outlined{ background: #f1f5ff !important; border-radius:12px !important;}
+.field-pro .mud-input-outlined-border{ border-radius:12px !important; border:1.5px solid #cbd5e1 !important; background: transparent !important;}
+.field-pro:hover .mud-input-outlined-border{ border-color:#2fb5d2 !important;}
+.field-pro.mud-input-focused .mud-input-outlined-border{ border-color:#2fb5d2 !important; border-width:2px !important;}
+
+.field-pro input.mud-input-root{ color:#000000 !important; font-size:15px !important; font-weight:500 !important; -webkit-text-fill-color:#000000 !important; opacity:1 !important;}
+.field-pro input::placeholder{ color:#94a3b8 !important;}
+
+.field-pro label.mud-input-label{ color:#64748b !important; background:#fff !important; padding:0 6px !important; font-size:13px !important;}
+.field-pro.mud-input-focused label.mud-input-label{ color:#1a5f7a !important; font-weight:600 !important;}
+
+.field-pro .mud-input-adornment{ color:#64748b !important;}
+.field-pro .mud-input-adornment .mud-icon-button{ color:#475569 !important;}
+.field-pro .mud-input-adornment .mud-icon-button:hover{ background: rgba(47,181,210,0.1) !important; color:#1a5f7a !important;}
+
+.btn-connect{background: linear-gradient(135deg, #2fb5d2 0%, #1a7a8f 100%) !important;color:white !important;border-radius:12px !important;padding:14px !important;font-weight:700 !important;font-size:14px !important;box-shadow: 0 8px 25px rgba(47,181,210,0.4) !important;text-transform:none !important;margin-top:10px !important;}
+.copy-right{text-align:center;margin-top:auto;padding-top:30px;font-size:11px;color:#94a3b8;}
+@@media(max-width:768px){.login-card-split{flex-direction:column;height:auto;max-width:400px}.left-panel{width:100%;padding:30px 20px}.right-panel{width:100%;padding:30px 25px}}
+</style>
+
+@code {
+    private string username = "";
+    private string password = "";
+    private string? serverErrorMessage = null;
+    private string currentRoleTest = "";
+    private bool showPassword = false;
+    private InputType passwordInputType = InputType.Password;
+    private string passwordButtonIcon = Icons.Material.Filled.VisibilityOff;
+
+    void TogglePasswordVisibility()
+    {
+        
+        showPassword = !showPassword;
+        passwordInputType = showPassword ? InputType.Text : InputType.Password;
+        passwordButtonIcon = showPassword ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff;
+    }
+
+    private async Task HandleLogin()
+    {
+        serverErrorMessage = null;
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+        {
+            serverErrorMessage = "Uzuza izina n'ijambo ry'ibanga!"; return;
+        }
+        try
+        {
+            using var context = DbFactory.CreateDbContext();
+            var inputUser = username.Trim().ToLower();
+            var inputPass = password.Trim();
+
+            var user = await context.Utilisateurs.FirstOrDefaultAsync(u => u.Username != null && u.Username.Trim().ToLower() == inputUser && (u.PasswordHash == inputPass || u.Password == inputPass) && u.IsActive);
+
+            if (user != null)
+            {
+                UserSession.Login(user);
+                await UserSession.SaveToStorageAsync(JS); // 🆕 GUSA IRI LIGNE — bika session, authentification ntizova ivamwo
+                currentRoleTest = user.Role;
+
+                try
+                {
+                    context.AuditLogs.Add(new AuditLog{ Username=user.Username, ActionType="LOGIN", Description=$"{user.FullName} yinjiye - Role {user.Role}", Timestamp=DateTime.Now });
+                    await context.SaveChangesAsync();
+                } catch {}
+
+                Snackbar.Add($"Ikaze {user.FullName} - {user.Role}", Severity.Success);
+                await Task.Delay(300);
+
+                var roleLower = (user.Role ?? "").ToLower();
+                if (roleLower.Contains("stock"))
+                {
+                    Navigation.NavigateTo("/entrepot");
+                }
+                else if (roleLower.Contains("admin"))
+                {
+                    Navigation.NavigateTo("/dashboard");
+                }
+                else
+                {
+                    Navigation.NavigateTo("/vente");
+                }
+            }
+            else
+            {
+                var exists = await context.Utilisateurs.FirstOrDefaultAsync(u => u.Username != null && u.Username.Trim().ToLower() == inputUser);
+                if (exists == null) serverErrorMessage = $"Izina '{username}' ntiribonetse!";
+                else if (exists.PasswordHash != inputPass && exists.Password != inputPass) serverErrorMessage = "Password si yo!";
+                else if (!exists.IsActive) serverErrorMessage = "Konti yahagaritswe!";
+                else serverErrorMessage = "Login ntiyakunze!";
+            }
+        }
+        catch (Exception ex) { serverErrorMessage = ex.Message; }
+        StateHasChanged();
+    }
+}

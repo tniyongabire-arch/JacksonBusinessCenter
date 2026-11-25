@@ -1,0 +1,28 @@
+@using JacksonBusinessCenter.Services
+@inject OfflineStateService OfflineService
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div style="display:flex; gap:8px; align-items:center;">
+    <span style="padding:6px 12px; border-radius:20px; font-weight:800; font-size:11px; background:@(OfflineService.IsOnline ? "#22c55e" : "#ef4444"); color:white;">
+        @(OfflineService.IsOnline ? "EN LIGNE" : "HORS LIGNE")
+    </span>
+</div>
+
+@code {
+    private DotNetObjectReference<OfflineStateService>? objRef;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(firstRender){
+            try{
+                objRef = DotNetObjectReference.Create(OfflineService);
+                await JS.InvokeVoidAsync("JacksonOffline.onStatusChange", objRef);
+                await OfflineService.InitAsync();
+                OfflineService.OnStatusChanged += OnChanged;
+                StateHasChanged();
+            }catch{}
+        }
+    }
+    private void OnChanged(bool _){ InvokeAsync(StateHasChanged); }
+    public void Dispose(){ OfflineService.OnStatusChanged -= OnChanged; objRef?.Dispose(); }
+}

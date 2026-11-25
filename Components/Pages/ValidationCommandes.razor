@@ -1,0 +1,254 @@
+﻿@page "/validation-commandes"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@using JacksonBusinessCenter.Services
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+@inject UserSessionService UserSession
+
+<div style="background:#f8fafc;border-radius:14px;padding:16px">
+<div style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#0f172a,#14532d);color:white;padding:14px 18px;border-radius:12px">
+<div><h4 style="margin:0">✅ Validation Commande - Kuva muri Depot</h4><small>Uwujejwe kuvalida ahitamo Depot + Qty nyayo</small></div>
+<span class="badge bg-warning text-dark">@commandesEnAttente.Count en attente</span>
+</div>
+
+@if (commandeSelectionnee == null)
+{
+    <div class="card mt-3 p-3"><h5>📋 Commandes zitegereje Validation</h5>
+    <table class="table table-hover"><thead><tr><th>N°</th><th>Agence</th><th>Date</th><th>Produits</th><th></th></tr></thead><tbody>
+    @foreach (var c in commandesEnAttente)
+    { <tr><td><b>@c.Numero</b></td><td>@c.AgenceNom</td><td>@c.Date.ToString("dd/MM/yyyy HH:mm")</td><td>@c.Items.Count produit(s)</td><td><button class="btn btn-sm btn-primary" @onclick="() => SelectionnerCommande(c)">👁 Valider →</button></td></tr> }
+    @if (!commandesEnAttente.Any()) { <tr><td colspan="5" class="text-center text-muted">Nta commande itegeje</td></tr> }
+    </tbody></table></div>
+}
+else
+{
+    <div class="card mt-3 p-3">
+    <div class="d-flex justify-content-between align-items-center"><h5>Commande @commandeSelectionnee.Numero - @commandeSelectionnee.AgenceNom</h5><button class="btn btn-sm btn-secondary" @onclick="() => commandeSelectionnee = null">← Subira</button></div>
+    <p class="text-muted" style="font-size:12px">💡 Kuri buri ligne: Hitamo Depot uzoyikuramo, hanyuma hindura Qty niba bikenewe (gabanya canke duga). System iraburira niba Qty urenze Stock ya Depot.</p>
+    @* ===== NOUVEAU GUSA : DEPOT IMWE KURI PRODUIT ZOSE + QTE TOTALE ===== *@
+    <div class="p-3 mb-3" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;">
+        <div class="d-flex flex-column flex-md-row gap-3 align-items-start align-items-md-end">
+            <div style="min-width:280px;">
+                <label class="fw-bold" style="font-size:13px;">🏬 Hitamo Depot imwe — Produit zose ziva kuri iyo Depot</label>
+                <select class="form-control fw-bold" value="@depotGlobalId" @onchange="OnDepotGlobalChanged">
+                    <option value="0">-- Hitamo Depot (Global) --</option>
+                    @foreach (var d in depots) { <option value="@d.Id">@d.Nom (@d.Code)</option> }
+                </select>
+                <small class="text-muted">Iyo uhitemwo Depot hano, Depot ya buri ligne ihita ihinduka kuri iyo Depot imwe — produit zose ziva kuri iyo Depot gusa.</small>
+            </div>
+            <div class="d-flex gap-3 flex-wrap">
+                <div class="px-3 py-2" style="background:#fff;border-radius:8px;border:1px solid #e2e8f0;"><div style="font-size:11px;color:#64748b;">Qté Totale Yasabwe</div><b style="font-size:18px;">@lignesValidation.Sum(x => x.QtyDemandee)</b></div>
+                <div class="px-3 py-2" style="background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0;"><div style="font-size:11px;color:#166534;">Qté Totale Uzotanga (Envoyée)</div><b style="font-size:18px;color:#166534;">@lignesValidation.Sum(x => x.QtyATransférer)</b></div>
+                <div class="px-3 py-2" style="background:#fef2f2;border-radius:8px;border:1px solid #fecaca;"><div style="font-size:11px;color:#991b1b;">Qté Totale Ntiyatanze</div><b style="font-size:18px;color:#991b1b;">@lignesValidation.Sum(x => x.QtyDemandee - x.QtyATransférer)</b></div>
+            </div>
+            <div class="mt-2">
+                <button class="btn btn-sm btn-outline-danger fw-bold" @onclick="RetirerProduitsSansStock">🗑 Kuraho produit zose nta stock zifise muri Depot</button>
+                <small class="text-muted ms-2">Zisigara gusa izo ufise muri Depot.</small>
+            </div>
+        </div>
+    </div>
+    <table class="table table-bordered align-middle"><thead class="table-light"><tr><th>Produit yasabwe</th><th>Qty yasabwe</th><th>🏬 Depot uzoyikuramo</th><th>Stock muri Depot</th><th>Qty uzotanga (modifiable)</th><th>Reste</th><th>Action</th></tr></thead><tbody>
+    @foreach (var ligne in lignesValidation)
+    {
+        <tr style="background:@(ligne.QtyATransférer > ligne.StockDepot ? "#fef2f2" : "#fff")">
+        <td><b>@ligne.ProductName</b><br/><small class="text-muted">@ligne.Category</small></td>
+        <td class="text-center fw-bold">@ligne.QtyDemandee</td>
+        <td style="min-width:200px">
+            <select class="form-control form-control-sm" value="@ligne.DepotId" @onchange="(e) => OnDepotChanged(ligne, e)">
+                <option value="0">-- Hitamo Depot --</option>
+                @foreach (var d in depots) { <option value="@d.Id">@d.Nom (@d.Code)</option> }
+            </select>
+            @if (ligne.DepotId == 0) { <small class="text-danger">⚠ Hitamo Depot</small> }
+        </td>
+        <td class="text-center"><span class="badge @(ligne.StockDepot > 0 ? "bg-success" : "bg-danger")">@ligne.StockDepot</span></td>
+        <td style="min-width:140px">
+            <div class="d-flex gap-1 align-items-center">
+                <button class="btn btn-sm btn-outline-secondary" @onclick="() => ligne.QtyATransférer = Math.Max(0, ligne.QtyATransférer - 1)">−</button>
+                <input type="number" class="form-control form-control-sm fw-bold text-center" value="@ligne.QtyATransférer" @onchange="(e) => OnQtyChanged(ligne, e)" min="0" style="width:80px;border:2px solid @(ligne.QtyATransférer > ligne.StockDepot ? "#dc2626" : "#22c55e")" />
+                <button class="btn btn-sm btn-outline-secondary" @onclick="() => ligne.QtyATransférer = Math.Min(ligne.StockDepot, ligne.QtyATransférer + 1)">+</button>
+            </div>
+            @if (ligne.QtyATransférer > ligne.StockDepot) { <small class="text-danger fw-bold">❌ Qty urenze Stock!</small> }
+            else if (ligne.QtyATransférer < ligne.QtyDemandee) { <small class="text-warning fw-bold">⚠ Ugabanyije: -@(ligne.QtyDemandee - ligne.QtyATransférer)</small> }
+            else if (ligne.QtyATransférer > ligne.QtyDemandee) { <small class="text-primary fw-bold">⬆ Waduzhe: +@(ligne.QtyATransférer - ligne.QtyATransférer)</small> }
+        </td>
+        <td class="text-center"><b>@(ligne.QtyDemandee - ligne.QtyATransférer)</b><br/><small class="text-muted">ntiyatanze</small></td>
+        <td class="text-center" style="min-width:110px;">
+            <button class="btn btn-sm btn-outline-danger" @onclick="() => RetirerLigne(ligne)" title="Kuraho iyi produit">🗑 Kuraho</button>
+            @if (ligne.DepotId > 0 && ligne.StockDepot <= 0) { <div><small class="text-danger fw-bold">Nta stock muri Depot</small></div> }
+        </td>
+        </tr>
+    }
+    </tbody></table>
+    <div class="d-flex justify-content-between align-items-center mt-2 p-2" style="background:#f0fdf4;border-radius:8px">
+        <div><b>Total yasabwe: @lignesValidation.Sum(x => x.QtyDemandee)</b> | <b>Total uzotanga: @lignesValidation.Sum(x => x.QtyATransférer)</b> | <span class="text-danger"><b>Ntiyatanze: @lignesValidation.Sum(x => x.QtyDemandee - x.QtyATransférer)</b></span></div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-danger" @onclick="RefuserCommande">❌ Refuser</button>
+            <button class="btn btn-success fw-bold" disabled="@(!PeutValider)" @onclick="ValiderCommande">✅ Valider - Kura muri Depot → Tanga</button>
+        </div>
+    </div>
+    @if (!PeutValider) { <small class="text-danger">⚠ Hitamo Depot kuri buri ligne + Qty ntirenze Stock ya Depot.</small> }
+    </div>
+}
+</div>
+
+@code {
+    // ⚠ ADAPTE: Shiraho Model yawe ya Commande hano - niba ufise Commande / CommandeItem, simbuza CommandeVM
+    private class CommandeVM { public string Numero { get; set; } = ""; public int AgenceId { get; set; } public string AgenceNom { get; set; } = ""; public string UserName { get; set; } = ""; public DateTime Date { get; set; } public List<CommandeItemVM> Items { get; set; } = new(); }
+    private class CommandeItemVM { public int AgenceCommandeId { get; set; } public int AgenceStockId { get; set; } public string ProductName { get; set; } = ""; public string Category { get; set; } = ""; public int QtyDemandee { get; set; } public decimal PurchasePrice { get; set; } public decimal SellingPrice { get; set; } public string? Fournisseur { get; set; } }
+    private class LigneValidation { public int AgenceCommandeId { get; set; } public int AgenceStockId { get; set; } public string ProductName { get; set; } = ""; public string Category { get; set; } = ""; public int QtyDemandee { get; set; } public int DepotId { get; set; } public int StockDepot { get; set; } public int QtyATransférer { get; set; } }
+    private List<CommandeVM> commandesEnAttente = new();
+    private CommandeVM? commandeSelectionnee;
+    private List<LigneValidation> lignesValidation = new();
+    private List<Depot> depots = new();
+    private int depotGlobalId = 0; // NOUVEAU GUSA : Depot imwe kuri produit zose
+    private bool PeutValider => lignesValidation.Any() && lignesValidation.All(x => x.DepotId > 0 && x.QtyATransférer >= 0 && x.QtyATransférer <= x.StockDepot);
+
+    protected override async Task OnInitializedAsync() { await ChargerDepots(); await ChargerCommandes(); }
+    private async Task ChargerDepots() { await using var db = await DbFactory.CreateDbContextAsync(); depots = await db.Depots.ToListAsync(); }
+    private async Task ChargerCommandes()
+    {
+        // ✅ Soma AgenceCommandes nyazo - Status = "En Attente" - Group by Agence + User + DateCommande (même Soumettre = même commande)
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var rows = await db.AgenceCommandes.Where(c => c.Status == "En Attente").OrderBy(c => c.DateCommande).ToListAsync();
+        commandesEnAttente = rows
+            .GroupBy(r => new { r.AgenceId, r.UserName, Date = r.DateCommande.Date, Heure = r.DateCommande.Hour, Minute = r.DateCommande.Minute })
+            .Select((g, idx) => new CommandeVM {
+                Numero = $"CMD-{g.Key.Date:yyyyMMdd}-{idx + 1:000}",
+                AgenceId = g.Key.AgenceId, AgenceNom = g.First().AgenceName ?? "",
+                UserName = g.Key.UserName ?? "", Date = g.First().DateCommande,
+                Items = g.Select(r => new CommandeItemVM { AgenceCommandeId = r.Id, AgenceStockId = r.StockEntrepotId, ProductName = r.ProductName ?? "", Category = r.Category ?? "", QtyDemandee = r.Quantity, PurchasePrice = r.PurchasePrice, SellingPrice = r.SellingPrice, Fournisseur = r.Fournisseur }).ToList()
+            }).ToList();
+    }
+    private void SelectionnerCommande(CommandeVM c)
+    {
+        commandeSelectionnee = c;
+        depotGlobalId = 0; // NOUVEAU GUSA : reset Depot global kuri commande nshasha
+        lignesValidation = c.Items.Select(i => new LigneValidation { AgenceCommandeId = i.AgenceCommandeId, AgenceStockId = i.AgenceStockId, ProductName = i.ProductName, Category = i.Category, QtyDemandee = i.QtyDemandee, DepotId = 0, StockDepot = 0, QtyATransférer = i.QtyDemandee }).ToList();
+    }
+    // ===== NOUVEAU GUSA : Gukuraho produit nta stock ifise muri Depot =====
+    private void RetirerLigne(LigneValidation ligne)
+    {
+        lignesValidation.Remove(ligne);
+        StateHasChanged();
+    }
+    private void RetirerProduitsSansStock()
+    {
+        // Kuraho gusa izo nta stock zifise muri Depot yahisemwo (DepotId > 0 + StockDepot <= 0)
+        // Izo ufise (StockDepot > 0) zisigara - nizo uzotanga gusa.
+        var aKuraho = lignesValidation.Where(x => x.DepotId > 0 && x.StockDepot <= 0).ToList();
+        if (!aKuraho.Any())
+        {
+            Snackbar.Add("Produit zose zifise stock muri Depot - nta na imwe yokuraho.", Severity.Info);
+            return;
+        }
+        foreach (var ligne in aKuraho) lignesValidation.Remove(ligne);
+        Snackbar.Add($"{aKuraho.Count} produit(s) nta stock zifise zakuwemwo - hasigaye izo ufise gusa.", Severity.Warning);
+        StateHasChanged();
+    }
+    // ===== NOUVEAU GUSA : Depot imwe ihita ikora kuri produit zose =====
+    private async Task OnDepotGlobalChanged(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out int depotId)) return;
+        depotGlobalId = depotId;
+        if (depotId == 0) return;
+        // Produit zose zihite ziva kuri iyi Depot imwe
+        foreach (var ligne in lignesValidation)
+        {
+            ligne.DepotId = depotId;
+            ligne.StockDepot = 0;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            // ✅ CORRIGÉ : SOMME ya lignes zose za produit muri Depot - apana FirstOrDefault
+            var nom = (ligne.ProductName ?? "").Trim().ToLower();
+            ligne.StockDepot = await db.StockEntrepots
+                .Where(s => s.LocationType == "DEPOT" && s.DepotId == depotId && s.Name != null && s.Name.Trim().ToLower() == nom)
+                .SumAsync(s => s.StockQuantity);
+            if (ligne.QtyATransférer > ligne.StockDepot) ligne.QtyATransférer = ligne.StockDepot;
+        }
+        StateHasChanged();
+    }
+    private async Task OnDepotChanged(LigneValidation ligne, ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out int depotId)) return;
+        ligne.DepotId = depotId; ligne.StockDepot = 0;
+        if (depotId == 0) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        // ✅ Commande iva muri DEPOT GUSA - apana Entrepot, apana Agence
+        // ✅ CORRIGÉ : SOMME ya lignes zose za produit muri Depot
+        var nom = (ligne.ProductName ?? "").Trim().ToLower();
+        ligne.StockDepot = await db.StockEntrepots
+            .Where(s => s.LocationType == "DEPOT" && s.DepotId == depotId && s.Name != null && s.Name.Trim().ToLower() == nom)
+            .SumAsync(s => s.StockQuantity);
+        // Niba Qty yasabwe urenze stock, gabanya otomatiki kuri stock, validator arashobora kuyiduga gushika kuri stock gusa
+        if (ligne.QtyATransférer > ligne.StockDepot) ligne.QtyATransférer = ligne.StockDepot;
+        StateHasChanged();
+    }
+    private void OnQtyChanged(LigneValidation ligne, ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out int q)) return;
+        // Validator arashobora kugabanya canke kuduga - ariko ntarenze Stock ya Depot
+        if (q > ligne.StockDepot) { Snackbar.Add($"❌ Qty {q} urenze Stock ({ligne.StockDepot}) muri Depot!", Severity.Error); ligne.QtyATransférer = ligne.StockDepot; }
+        else if (q < 0) ligne.QtyATransférer = 0;
+        else ligne.QtyATransférer = q;
+        StateHasChanged();
+    }
+    private async Task ValiderCommande()
+    {
+        if (!PeutValider) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            // ✅ Bika Qty nyayo + Depot kuri buri AgenceCommande, hanyuma ongera muri AgenceStocks
+            var agenceId = commandeSelectionnee?.AgenceId ?? 0;
+            foreach (var ligne in lignesValidation)
+            {
+                var cmdRow = await db.AgenceCommandes.FindAsync(ligne.AgenceCommandeId);
+                if (cmdRow != null) { cmdRow.Quantity = ligne.QtyATransférer; cmdRow.Status = ligne.QtyATransférer == 0 ? "Refusée (Qty 0)" : "Validée"; }
+                if (ligne.QtyATransférer == 0) continue; // Nta kintu yatanze kuri iri ligne
+                // 1. ✅ Kura muri DEPOT GUSA - apana Entrepot (LocationType == DEPOT)
+                // ✅ CORRIGÉ : Kura muri lignes zose za produit muri Depot - Somme, apana ligne imwe
+                var nomV = (ligne.ProductName ?? "").Trim().ToLower();
+                var stocksDepot = await db.StockEntrepots
+                    .Where(s => s.LocationType == "DEPOT" && s.DepotId == ligne.DepotId && s.Name != null && s.Name.Trim().ToLower() == nomV)
+                    .OrderBy(s => s.Id).ToListAsync();
+                var totalStock = stocksDepot.Sum(s => s.StockQuantity);
+                if (!stocksDepot.Any()) throw new Exception($"Nta stock ya {ligne.ProductName} muri Depot {ligne.DepotId} - ntishobora kwemezwa!");
+                if (totalStock < ligne.QtyATransférer) throw new Exception($"Stock muri Depot ntihagije kuri {ligne.ProductName} ({totalStock} < {ligne.QtyATransférer})!");
+                var resteAKura = ligne.QtyATransférer;
+                foreach (var st in stocksDepot)
+                {
+                    if (resteAKura <= 0) break;
+                    var aKura = Math.Min(st.StockQuantity, resteAKura);
+                    st.StockQuantity -= aKura;
+                    resteAKura -= aKura;
+                }
+            }
+            // 2. Ongera Qty nyayo muri Agence yasavye (AgenceStocks)
+            foreach (var ligne in lignesValidation)
+            {
+                if (ligne.QtyATransférer == 0) continue;
+                var item = commandeSelectionnee?.Items.FirstOrDefault(x => x.AgenceCommandeId == ligne.AgenceCommandeId);
+                var dest = await db.AgenceStocks.FirstOrDefaultAsync(s => s.AgenceId == agenceId && s.ProductName == ligne.ProductName);
+                if (dest == null) db.AgenceStocks.Add(new AgenceStock { AgenceId = agenceId, ProductName = ligne.ProductName, Category = ligne.Category, Quantity = ligne.QtyATransférer, PurchasePrice = item?.PurchasePrice ?? 0, SellingPrice = item?.SellingPrice ?? 0 });
+                else dest.Quantity += ligne.QtyATransférer;
+            }
+            await db.SaveChangesAsync();
+            // Statut yamaze guhindurwa hejuru (Validée / Refusée) -> "Validée" + bika Qty nyayo yatanze + Depot yakuwemwo + uwavalishe (UserSession.Username)
+            await tx.CommitAsync();
+            Snackbar.Add($"✅ Commande {commandeSelectionnee?.Numero} validée - {lignesValidation.Sum(x => x.QtyATransférer)} produits yatanzwe!", Severity.Success);
+            commandeSelectionnee = null; lignesValidation.Clear(); await ChargerCommandes();
+        }
+        catch (Exception ex) { await tx.RollbackAsync(); Snackbar.Add($"❌ {ex.Message}", Severity.Error); }
+    }
+    private async Task RefuserCommande()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        foreach (var ligne in lignesValidation) { var r = await db.AgenceCommandes.FindAsync(ligne.AgenceCommandeId); if (r != null) r.Status = "Refusée"; }
+        await db.SaveChangesAsync();
+        Snackbar.Add($"Commande {commandeSelectionnee?.Numero} refusée.", Severity.Warning);
+        commandeSelectionnee = null; lignesValidation.Clear(); await ChargerCommandes();
+    }
+}

@@ -1,0 +1,157 @@
+﻿@page "/agence-historique"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@inject IDbContextFactory<JacksonBusinessCenter.Data.AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+
+<MudCard Elevation="3" Class="pa-4 mb-4 rounded-xl" Style="background: linear-gradient(135deg, #3f51b5 0%, #1a237e 100%); color: white;">
+    <div class="d-flex align-center gap-3">
+        <div style="background-color: rgba(255, 255, 255, 0.2); border-radius: 12px; padding: 12px;">
+            <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Large" Style="color: white;" />
+        </div>
+        <div>
+            <MudText Typo="Typo.h5" Class="font-weight-bold">Amateka ya Stock (Historique)</MudText>
+            <MudText Typo="Typo.body2" Style="opacity: 0.85;">Reba ibikorwa byose by'ububiko, inshuro byasubijwe, n'andi makuru hagati y'itariki runaka</MudText>
+        </div>
+    </div>
+</MudCard>
+
+<MudCard Elevation="2" Class="pa-4 pa-md-6 rounded-xl mb-4">
+    <MudGrid Spacing="3" AlignItems="Center">
+        <!-- RONDERANGA AGENCE -->
+        <MudItem xs="12" sm="4">
+            <label class="form-label font-weight-bold mb-1" style="font-size: 0.85rem; color: #555;">Hitamo Agence</label>
+            <select class="form-control" @bind="selectedAgenceName" style="height: 45px; border: 1px solid #b0bec5; border-radius: 8px; padding: 0 12px; width: 100%; background-color: #fff;">
+                <option value="">-- Agence Zose --</option>
+                @foreach (var agence in agencesList)
+                {
+                    <option value="@agence.Name">@agence.Name</option>
+                }
+            </select>
+        </MudItem>
+
+        <!-- DATE DEBUT -->
+        <MudItem xs="12" sm="3">
+            <label class="form-label font-weight-bold mb-1" style="font-size: 0.85rem; color: #555;">Kuva Ku Itariki</label>
+            <MudDatePicker @bind-Date="startDate" Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="Hitamo Italiki y'intangiriro" />
+        </MudItem>
+
+        <!-- DATE FIN -->
+        <MudItem xs="12" sm="3">
+            <label class="form-label font-weight-bold mb-1" style="font-size: 0.85rem; color: #555;">Kugeza Ku Itariki</label>
+            <MudDatePicker @bind-Date="endDate" Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="Hitamo Italiki y'iherezo" />
+        </MudItem>
+
+        <!-- BUTTONS SEARCH & RESET -->
+        <MudItem xs="12" sm="2" Class="d-flex gap-2 align-end" Style="margin-top: 22px;">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Style="height: 42px;" OnClick="FilterHistorique">
+                Rondera
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Style="height: 42px;" OnClick="ResetFilter">
+                <MudIcon Icon="@Icons.Material.Filled.Refresh" />
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudCard>
+
+<MudCard Elevation="2" Class="pa-4 pa-md-6 rounded-xl">
+    <div class="d-flex align-center gap-2 mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.ListAlt" Color="Color.Primary" />
+        <MudText Typo="Typo.h6" Class="font-weight-bold" Style="color: #2b2f42;">Urutonde rw'Ibikorwa Byakozwe (@filteredList.Count)</MudText>
+    </div>
+
+    <div style="border-radius: 12px; overflow: hidden; border: 1px solid #e0e0e0;">
+        <MudTable Items="filteredList" T="StockHistorique" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Height="450px" FixedHeader="true" Dense="true">
+            <HeaderContent>
+                <MudTh>Itariki</MudTh>
+                <MudTh>Ubwoko bw'Igikorwa</MudTh>
+                <MudTh>Agence</MudTh>
+                <MudTh>Igicuruzwa</MudTh>
+                <MudTh>Quantité</MudTh>
+                <MudTh>Igiciro cy'Urugero</MudTh>
+                <MudTh>Ubusobanuro (Description)</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.DateAction.ToString("dd/MM/yyyy HH:mm")</MudTd>
+                <MudTd>
+                    <MudChip T="string" Size="Size.Small" Color="@(context.TypeAction == "RETOUR AGENCE" ? Color.Error : Color.Info)">
+                        @context.TypeAction
+                    </MudChip>
+                </MudTd>
+                <MudTd><b>@context.AgenceName</b></MudTd>
+                <MudTd>@context.ProductName</MudTd>
+                <MudTd><MudChip T="string" Size="Size.Small" Color="Color.Success">@context.Quantity</MudChip></MudTd>
+                <MudTd>@context.SellingPrice.ToString("N0") FBU</MudTd>
+                <MudTd style="max-width: 300px; white-space: normal;">@context.Description</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </div>
+</MudCard>
+
+@code {
+    private List<Agence> agencesList = new();
+    private List<StockHistorique> allHistoriqueList = new();
+    private List<StockHistorique> filteredList = new();
+
+    private string selectedAgenceName = string.Empty;
+    private DateTime? startDate = DateTime.Today.AddDays(-7); // Byitangira ku minsi 7 ishize
+    private DateTime? endDate = DateTime.Today.AddDays(1).AddSeconds(-1); // Umunsi wa none
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        try
+        {
+            using var context = await DbFactory.CreateDbContextAsync();
+            agencesList = await context.Agences.AsNoTracking().ToListAsync();
+            allHistoriqueList = await context.StockHistoriques
+                .AsNoTracking()
+                .OrderByDescending(h => h.DateAction)
+                .ToListAsync();
+
+            FilterHistorique();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Habaye ikibazo mu gushaka amateka: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void FilterHistorique()
+    {
+        var query = allHistoriqueList.AsEnumerable();
+
+        // 1. Agence Filter
+        if (!string.IsNullOrWhiteSpace(selectedAgenceName))
+        {
+            query = query.Where(h => !string.IsNullOrEmpty(h.AgenceName) && h.AgenceName.Equals(selectedAgenceName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // 2. Date From Filter
+        if (startDate.HasValue)
+        {
+            query = query.Where(h => h.DateAction.Date >= startDate.Value.Date);
+        }
+
+        // 3. Date To Filter
+        if (endDate.HasValue)
+        {
+            query = query.Where(h => h.DateAction.Date <= endDate.Value.Date);
+        }
+
+        filteredList = query.ToList();
+    }
+
+    private void ResetFilter()
+    {
+        selectedAgenceName = string.Empty;
+        startDate = null;
+        endDate = null;
+        filteredList = allHistoriqueList;
+    }
+}

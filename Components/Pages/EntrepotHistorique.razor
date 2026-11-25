@@ -1,0 +1,170 @@
+﻿@page "/entrepot-historique"
+@using JacksonBusinessCenter.Services
+@inject UserSessionService UserSession
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject IJSRuntime JSRuntime
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudText Typo="Typo.h4" Class="mb-4 font-weight-bold" Color="Color.Primary">Amateka y'Ububiko na Stock (Historique Détaillée)</MudText>
+
+<!-- FILTERS & SEARCH CARD -->
+<MudCard Elevation="2" Class="pa-4 mb-4">
+    <MudGrid Spacing="3">
+        
+        <!-- SELECT YA 1: Hitamo Ubwoko bw'Amateka -->
+        <MudItem xs="12" md="4">
+            <MudSelect T="string" @bind-Value="selectedHistoriqueType" Label="Hitamo Ubwoko bw'Amateka" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomCenter">
+                <MudSelectItem Value="@("Stock")">Stock Ububiko (Ibwinjira / Bisohoka)</MudSelectItem>
+                <MudSelectItem Value="@("Facture")">Historique yo kwakira no gusohora Facture</MudSelectItem>
+                <MudSelectItem Value="@("Annulation")">Historique y'Annulation</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+
+        <!-- SELECT YA 2: Hitamo Igikorwa (Action) -->
+        <MudItem xs="12" md="4">
+            <MudSelect T="string" @bind-Value="selectedActionFilter" Label="Hitamo Igikorwa (Action)" Variant="Variant.Outlined" Clearable="true">
+                <MudSelectItem Value="@("Enregistrement")">Enregistrement</MudSelectItem>
+                <MudSelectItem Value="@("Modification")">Modification / Update</MudSelectItem>
+                <MudSelectItem Value="@("Suppression")">Suppression</MudSelectItem>
+                <MudSelectItem Value="@("Annulation")">Annulation</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+
+        <!-- SEARCH: Izina rya Fournisseur yazanye ibidandazwa -->
+        <MudItem xs="12" md="4">
+            <MudTextField @bind-Value="searchFournisseurQuery" 
+                          Label="Shakisha izina rya Fournisseur..." 
+                          Variant="Variant.Outlined" 
+                          Adornment="Adornment.Start" 
+                          AdornmentIcon="@Icons.Material.Filled.Search" 
+                          Clearable="true" />
+        </MudItem>
+
+    </MudGrid>
+</MudCard>
+
+<!-- TABLE Y'AMATEKA DÉTAILLÉE PAR DÉTAIL -->
+<MudTable T="StockHistorique" Items="FilteredHistoriqueList" Dense="true" Hover="true" Elevation="2" PageSize="15">
+    <HeaderContent>
+        <MudTh>Italiki n'Isaha</MudTh>
+        <MudTh>Igikorwa (Action)</MudTh>
+        <MudTh>Fournisseur (Uwazanye)</MudTh>
+        <MudTh>Agence</MudTh>
+        <MudTh>Igicuruzwa (Product)</MudTh>
+        <MudTh>Categories</MudTh>
+        <MudTh>Ingano (Qty)</MudTh>
+        <MudTh>P. Achat</MudTh>
+        <MudTh>P. Vente</MudTh>
+        <MudTh>Ubusobanuro & Uwabyinjije</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <!-- Isaha n'Italiki vyinjiye -->
+        <MudTd>@context.DateAction.ToString("dd/MM/yyyy HH:mm:ss")</MudTd>
+        
+        <!-- Igikorwa (Action) -->
+        <MudTd>
+            @if (context.TypeAction != null && context.TypeAction.Contains("Enregistrement", StringComparison.OrdinalIgnoreCase)) 
+            { 
+                <MudChip T="string" Color="Color.Success" Size="Size.Small">Enregistrement</MudChip> 
+            }
+            else if (context.TypeAction != null && (context.TypeAction.Contains("Modification", StringComparison.OrdinalIgnoreCase) || context.TypeAction.Contains("Update", StringComparison.OrdinalIgnoreCase))) 
+            { 
+                <MudChip T="string" Color="Color.Warning" Size="Size.Small">Modification</MudChip> 
+            }
+            else if (context.TypeAction != null && context.TypeAction.Contains("Annulation", StringComparison.OrdinalIgnoreCase)) 
+            { 
+                <MudChip T="string" Color="Color.Info" Size="Size.Small">Annulation</MudChip> 
+            }
+            else 
+            { 
+                <MudChip T="string" Color="Color.Error" Size="Size.Small">Suppression</MudChip> 
+            }
+        </MudTd>
+
+        <!-- Fournisseur yazanye ibidandazwa -->
+        <MudTd>
+            <b style="color: #1976d2;">@(string.IsNullOrEmpty(context.FournisseurName) ? "Ntihazwi" : context.FournisseurName)</b>
+        </MudTd>
+
+        <MudTd>@context.AgenceName</MudTd>
+        <MudTd><b>@context.ProductName</b></MudTd>
+        <MudTd>@context.Category</MudTd>
+        <MudTd><MudBadge Content="@context.Quantity" Color="Color.Primary" Overlap="true">@context.Quantity</MudBadge></MudTd>
+        <MudTd>@context.PurchasePrice.ToString("N0") FBU</MudTd>
+        <MudTd>@context.SellingPrice.ToString("N0") FBU</MudTd>
+        <MudTd>@context.Description</MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager RowsPerPageString="Ibice ku paje:" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private string selectedHistoriqueType = "Stock";
+    private string selectedActionFilter = string.Empty;
+    private string searchFournisseurQuery = string.Empty;
+    private List<StockHistorique> historiqueList = new();
+
+    private IEnumerable<StockHistorique> FilteredHistoriqueList
+    {
+        get
+        {
+            var query = historiqueList.AsEnumerable();
+
+            // 1. Gushungura hakurikijwe ubwoko bw'amateka
+            if (selectedHistoriqueType == "Facture")
+            {
+                query = query.Where(h => h.Description != null && h.Description.Contains("Facture", StringComparison.OrdinalIgnoreCase));
+            }
+            else if (selectedHistoriqueType == "Annulation")
+            {
+                query = query.Where(h => h.TypeAction != null && h.TypeAction.Contains("Annulation", StringComparison.OrdinalIgnoreCase));
+            }
+
+            // 2. Gushungura ku gikorwa (Action) ikoresha .Contains kugira ngo ifate n'amajambo yose ajyanye nayo
+            if (!string.IsNullOrWhiteSpace(selectedActionFilter))
+            {
+                query = query.Where(h => h.TypeAction != null && h.TypeAction.Contains(selectedActionFilter, StringComparison.OrdinalIgnoreCase));
+            }
+
+            // 3. Gushakisha izina rya Fournisseur yazanye ibidandazwa
+            if (!string.IsNullOrWhiteSpace(searchFournisseurQuery))
+            {
+                query = query.Where(h => !string.IsNullOrEmpty(h.FournisseurName) && 
+                                         h.FournisseurName.Contains(searchFournisseurQuery, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return query.OrderByDescending(h => h.DateAction);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadHistoriqueData();
+    }
+    private void ImprimerFacture()
+    {
+        JS.InvokeVoidAsync("window.print");
+    }
+    private async Task LoadHistoriqueData()
+    {
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            
+            // Kurura amakuru yose muri Database muri Table StockHistoriques
+            historiqueList = await db.StockHistoriques
+                                     .OrderByDescending(h => h.DateAction)
+                                     .ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Habaye ikibazo mu gushaka amateka: {ex.Message}", Severity.Error);
+        }
+    }
+}

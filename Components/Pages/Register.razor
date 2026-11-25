@@ -1,0 +1,66 @@
+﻿@page "/register"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@inject AppDbContext DbContext
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<div class="d-flex justify-center align-center" style="min-height:92vh;background:radial-gradient(circle at top left, #1e3a8a 0%, #0f172a 55%, #020617 100%);padding:16px;">
+<MudCard Elevation="10" Class="rounded-xl overflow-hidden" Style="width:100%;max-width:420px;background:rgba(255,255,255,0.97);backdrop-filter:blur(10px);">
+
+<div class="text-center py-5 px-4" style="background:linear-gradient(135deg,#0f172a 0%,#1e40af 50%,#2563eb 100%);color:white;">
+<MudText Typo="Typo.h5" Class="font-weight-bold" Style="color:white;letter-spacing:0.3px;">Fungura Konti Nshya</MudText>
+<MudText Typo="Typo.caption" Style="color:#dbeafe;opacity:0.9;">Jackson Business Center</MudText>
+</div>
+
+<div class="pa-6 d-flex flex-column" style="gap:14px;">
+<MudTextField T="string" @bind-Value="nom" Label="Nom" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" />
+<MudTextField T="string" @bind-Value="prenom" Label="Prénom" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" />
+<MudTextField T="string" @bind-Value="username" Label="Username" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" />
+<MudTextField T="string" @bind-Value="password" Label="Password" Variant="Variant.Outlined" InputType="InputType.Password" Margin="Margin.Dense" Dense="true" />
+
+<div>
+<label style="font-size:12px;font-weight:600;color:#334155;">Agence *</label>
+<select class="form-select p-2 rounded-lg" @bind="selectedAgenceId" style="width:100%;border:1px solid #cbd5e1;font-size:14px;height:40px;">
+<option value="0">-- Hitamo Agence --</option>
+@foreach(var ag in agencesList){<option value="@ag.Id">@ag.Name - @(ag.Location ?? "")</option>}
+</select>
+</div>
+
+<div>
+<label style="font-size:12px;font-weight:600;color:#334155;">Role</label>
+<select class="form-select p-2 rounded-lg" @bind="role" style="width:100%;border:1px solid #cbd5e1;font-size:14px;height:40px;">
+<option value="User">User</option>
+<option value="Admin">Admin</option>
+<option value="Agent Stock">Agent Stock</option>
+<option value="Caissier">Caissier</option>
+<option value="Uwutanga Ideni">Uwutanga Ideni</option>
+<option value="Sous Admin">Sous Admin</option>
+</select>
+</div>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="RegisterUser" Style="height:42px;text-transform:none;font-weight:700;letter-spacing:0.3px;">Emeza Kwiyandikisha</MudButton>
+<div class="text-center mt-2"><a href="/login" style="color:#2563eb;font-weight:600;font-size:13px;text-decoration:none;">Usanzwe ufite konti? Injira hano</a></div>
+</div>
+</MudCard>
+</div>
+
+@code{
+private string nom=""; private string prenom=""; private string username=""; private string password=""; private string role="User";
+private List<Agence> agencesList=new(); private int selectedAgenceId=0;
+protected override async Task OnInitializedAsync(){ agencesList=await DbContext.Agences.AsNoTracking().OrderBy(a=>a.Name).ToListAsync(); }
+private async Task ShowAndSpeak(string m, Severity s){ Snackbar.Add(m,s); try{await JS.InvokeVoidAsync("speakMessage",m);}catch{} }
+private async Task RegisterUser(){
+if(string.IsNullOrWhiteSpace(username)||string.IsNullOrWhiteSpace(password)){await ShowAndSpeak("Uzuza username!",Severity.Warning);return;}
+if(selectedAgenceId==0){await ShowAndSpeak("Hitamo Agence!",Severity.Warning);return;}
+var existing=await DbContext.Utilisateurs.FirstOrDefaultAsync(u=>u.Username.ToLower()==username.ToLower());
+if(existing!=null){await ShowAndSpeak("Izina ririho!",Severity.Error);return;}
+string fullNames=$"{nom.Trim()} {prenom.Trim()}".Trim(); if(string.IsNullOrEmpty(fullNames)) fullNames=username;
+var newUser=new Utilisateur{ Username=username.Trim(), FullName=fullNames, Password=password, PasswordHash=password, IsActive=true, Role=role, AgenceId=selectedAgenceId };
+DbContext.Utilisateurs.Add(newUser); await DbContext.SaveChangesAsync();
+await ShowAndSpeak("Konti yafunguwe!",Severity.Success); Navigation.NavigateTo("/login");
+}
+}

@@ -1,0 +1,264 @@
+﻿@page "/agence-retour"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@inject JacksonBusinessCenter.Data.AppDbContext DbContext
+@inject ISnackbar Snackbar
+
+<MudCard Elevation="3" Class="pa-4 mb-4 rounded-xl" Style="background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%); color: white;">
+    <div class="d-flex align-center gap-3">
+        <div style="background-color: rgba(255, 255, 255, 0.2); border-radius: 12px; padding: 12px;">
+            <MudIcon Icon="@Icons.Material.Filled.AssignmentReturn" Size="Size.Large" Style="color: white;" />
+        </div>
+        <div>
+            <MudText Typo="Typo.h5" Class="font-weight-bold">Gusubiza Ibicuruzwa muri Depot</MudText>
+            <MudText Typo="Typo.body2" Style="opacity: 0.85;">Hitamo Agence, umubare, n'impamvu yatumye ibicuruzwa bisubira muri Depot yari yavuyemwo</MudText>
+        </div>
+    </div>
+</MudCard>
+
+<MudCard Elevation="2" Class="pa-4 pa-md-6 rounded-xl">
+    <div class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-center gap-3 mb-4">
+        <div class="d-flex align-center gap-2">
+            <MudIcon Icon="@Icons.Material.Filled.Inventory" Color="Color.Error" />
+            <MudText Typo="Typo.h6" Class="font-weight-bold" Style="color: #2b2f42;">Urutonde rwa Stock ziri mu Masheki</MudText>
+        </div>
+
+        <div class="d-flex flex-column flex-sm-row align-start align-sm-center gap-2">
+            <div style="width: 280px;">
+                <select class="form-control" @bind="selectedAgenceId" @bind:after="FilterStocks" style="height: 40px; border: 1px solid #b0bec5; border-radius: 4px; padding: 0 12px; width: 100%; background-color: #fff;">
+                    <option value="0">-- Hitamo Agence Yose --</option>
+                    @foreach (var agence in agencesList)
+                    {
+                        <option value="@agence.Id">@agence.Name</option>
+                    }
+                </select>
+            </div>
+            @* ===== BOUTON NOUVEAU : RETOUR TOUT - PRODUITS ZOSE ICARIMWE ===== *@
+            <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" Style="height: 40px; white-space: nowrap;" OnClick="FaireRetourTout">
+                <MudIcon Icon="@Icons.Material.Filled.AssignmentReturn" Size="Size.Small" Class="mr-1" /> Subiza Vyose (Retour Tout)
+            </MudButton>
+        </div>
+    </div>
+
+    <div style="border-radius: 12px; overflow: hidden; border: 1px solid #e0e0e0;">
+        <MudTable Items="filteredStocks" T="AgenceStock" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Height="450px" FixedHeader="true">
+            <HeaderContent>
+                <MudTh>Agence</MudTh>
+                <MudTh>Igicuruzwa</MudTh>
+                <MudTh>Depot Yavuyemwo</MudTh>
+                <MudTh>Qty</MudTh>
+                <MudTh>Umubare wo Gusubiza</MudTh>
+                <MudTh>Impamvu (Motif)</MudTh>
+                <MudTh Style="text-align:right">Action</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd><b>@context.AgenceName</b></MudTd>
+                <MudTd>@context.ProductName</MudTd>
+                <MudTd><MudChip T="string" Size="Size.Small" Color="Color.Warning">@GetDepotSourceName(context)</MudChip></MudTd>
+                <MudTd><MudChip T="string" Size="Size.Small" Color="Color.Success">@context.Quantity</MudChip></MudTd>
+                <MudTd style="width: 120px;">
+                    <MudNumericField T="int" Value="@GetRetourData(context.Id).Quantity" ValueChanged="@(val => UpdateQty(context.Id, val))" Variant="Variant.Outlined" Margin="Margin.Dense" Min="1" Max="context.Quantity" />
+                </MudTd>
+                <MudTd style="width: 220px;">
+                    <MudTextField T="string" Value="@GetRetourData(context.Id).Motif" ValueChanged="@(val => UpdateMotif(context.Id, val))" Placeholder="Andika impamvu..." Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudTd>
+                <MudTd Style="text-align:right">
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => FaireRetour(context)">
+                        Subiza
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </div>
+</MudCard>
+
+@code {
+    private List<Agence> agencesList = new();
+    private List<AgenceStock> allAgenceStocks = new();
+    private List<AgenceStock> filteredStocks = new();
+    private List<AgenceCommande> commandesList = new();
+    private int selectedAgenceId = 0;
+
+    private class RetourData { public int Quantity { get; set; } = 1; public string Motif { get; set; } = ""; }
+    private Dictionary<int, RetourData> retoursMap = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        agencesList = await DbContext.Agences.AsNoTracking().ToListAsync();
+        allAgenceStocks = await DbContext.AgenceStocks.AsNoTracking().OrderByDescending(s => s.LastUpdated).ToListAsync();
+        await ChargerCommandesAsync();
+        FilterStocks();
+    }
+
+    private async Task ChargerCommandesAsync()
+    {
+        // Commandes zose - kugira tumenye Depot buri produit yavuyemwo
+        commandesList = await DbContext.AgenceCommandes.AsNoTracking()
+            .OrderByDescending(c => c.DateCommande).ToListAsync();
+    }
+
+    private string CleCommande(int agenceId, string productName) => $"{agenceId}|{(productName ?? "").Trim().ToLower()}";
+
+    private AgenceCommande? GetCommandeOrigine(AgenceStock item)
+    {
+        // Commande ya nyuma (récent) ya Agence + Produit - ni yo itwereka Depot yavuyemwo
+        return commandesList.FirstOrDefault(c => c.AgenceId == item.AgenceId
+            && (c.ProductName ?? "").Trim().ToLower() == (item.ProductName ?? "").Trim().ToLower());
+    }
+
+    private string GetDepotSourceName(AgenceStock item)
+    {
+        var cmd = GetCommandeOrigine(item);
+        if (cmd == null) return "— Nta commande";
+        // Depot izina ribikwa muri Fournisseur (AgenceCommande) canke tuzorondera muri StockEntrepots
+        if (!string.IsNullOrWhiteSpace(cmd.Fournisseur) && cmd.Fournisseur.StartsWith("Agence:"))
+            return cmd.Fournisseur;
+        return $"Depot #{cmd.StockEntrepotId}";
+    }
+
+    private void FilterStocks()
+    {
+        filteredStocks = selectedAgenceId == 0 ? allAgenceStocks : allAgenceStocks.Where(s => s.AgenceId == selectedAgenceId).ToList();
+        retoursMap.Clear();
+        foreach (var item in filteredStocks) retoursMap[item.Id] = new RetourData();
+    }
+
+    private RetourData GetRetourData(int id) => retoursMap.ContainsKey(id) ? retoursMap[id] : new RetourData();
+    private void UpdateQty(int id, int val) => retoursMap[id].Quantity = val;
+    private void UpdateMotif(int id, string val) => retoursMap[id].Motif = val;
+
+    // ===== NOUVEAU : RETOUR TOUT - PRODUITS ZOSE ICARIMWE =====
+    // Isubiza Qté totale ya buri produit, muri Depot yavuyemwo + kuri Fournisseur yabizanye.
+    // Motif NTIHABE OBLIGATOIRE hano : tuyishiraho automatique, umukoresha ntagomba kwandika.
+    private async Task FaireRetourTout()
+    {
+        if (filteredStocks == null || filteredStocks.Count == 0)
+        {
+            Snackbar.Add("Nta stock ibonetse yo gusubiza!", Severity.Warning);
+            return;
+        }
+
+        // Snapshot - kugira loop ntivangwe na FilterStocks() ikorwa muri FaireRetour()
+        var itemsASubiza = filteredStocks.ToList();
+        int totalProduits = itemsASubiza.Count;
+
+        foreach (var item in itemsASubiza)
+        {
+            // Rondera commande d'origine kugira tumenye Fournisseur yabizanye
+            var cmdOrigine = GetCommandeOrigine(item);
+            string fournisseur = !string.IsNullOrWhiteSpace(cmdOrigine?.Fournisseur) ? cmdOrigine.Fournisseur : "—";
+            string depotSource = GetDepotSourceName(item);
+
+            // Qté totale + Motif automatique (ntihabe obligatoire)
+            retoursMap[item.Id] = new RetourData
+            {
+                Quantity = item.Quantity,
+                Motif = $"Retour total vers {depotSource} / Fournisseur : {fournisseur}"
+            };
+
+            await FaireRetour(item);
+        }
+
+        Snackbar.Add($"Produits {totalProduits} zasubijwe zose muri Depot zavuyemwo!", Severity.Success);
+    }
+
+    private async Task FaireRetour(AgenceStock item)
+    {
+        var data = GetRetourData(item.Id);
+        if (string.IsNullOrWhiteSpace(data.Motif))
+        {
+            Snackbar.Add("Nyamuneka wandike impamvu (Motif) y'isubizwa ry'ibicuruzwa!", Severity.Warning);
+            return;
+        }
+
+        if (data.Quantity <= 0 || data.Quantity > item.Quantity)
+        {
+            Snackbar.Add("Umubare wo gusubiza ugomba kuba uri munsi cyangwa ungana n'umubare wakiriwe (Qte reçue)!", Severity.Error);
+            return;
+        }
+
+        try
+        {
+            // ===== ÉTAPE 1: Rondera Depot yari yavuyemwo - biciye muri Commande =====
+            var commandeOrigine = GetCommandeOrigine(item);
+            StockItemModel? stockCible = null;
+            string depotNom = "Depot";
+
+            if (commandeOrigine != null)
+            {
+                // Stock nyayo yari yavuyemwo - Id yabikwa muri AgenceCommande.StockEntrepotId
+                stockCible = await DbContext.StockEntrepots
+                    .Include(s => s.Depot)
+                    .FirstOrDefaultAsync(s => s.Id == commandeOrigine.StockEntrepotId);
+            }
+
+            // ===== ÉTAPE 2: Niba commande ntabonetse - rondera stock ya Depot ifise izina rimwe =====
+            if (stockCible == null)
+            {
+                stockCible = await DbContext.StockEntrepots
+                    .Include(s => s.Depot)
+                    .Where(s => s.Name == item.ProductName && s.LocationType == "DEPOT")
+                    .OrderByDescending(s => s.StockQuantity)
+                    .FirstOrDefaultAsync();
+            }
+
+            // ===== ÉTAPE 3: Subiza Qté muri Depot yavuyemwo =====
+            if (stockCible != null)
+            {
+                depotNom = stockCible.Depot?.Nom ?? $"Depot {stockCible.DepotId}";
+                stockCible.StockQuantity += data.Quantity;
+                DbContext.StockEntrepots.Update(stockCible);
+            }
+            else
+            {
+                // Fallback gusa: nta stock ya Depot ibonetse - subiza muri Entrepot (uko vyari kera)
+                // kugira Qté ntitakare
+                var entrepotItem = await DbContext.StockEntrepots
+                    .FirstOrDefaultAsync(s => s.Name == item.ProductName && s.LocationType != "DEPOT");
+                if (entrepotItem != null)
+                {
+                    depotNom = "Entrepot (fallback - nta Depot ibonetse)";
+                    entrepotItem.StockQuantity += data.Quantity;
+                    DbContext.StockEntrepots.Update(entrepotItem);
+                }
+            }
+
+            var agenceStockDb = await DbContext.AgenceStocks.FindAsync(item.Id);
+            if (agenceStockDb != null)
+            {
+                agenceStockDb.Quantity -= data.Quantity;
+                if (agenceStockDb.Quantity <= 0)
+                    DbContext.AgenceStocks.Remove(agenceStockDb);
+                else
+                    DbContext.AgenceStocks.Update(agenceStockDb);
+            }
+
+            var historique = new StockHistorique
+            {
+                TypeAction = "RETOUR AGENCE",
+                AgenceName = item.AgenceName,
+                ProductName = item.ProductName,
+                Category = item.Category,
+                Quantity = data.Quantity,
+                PurchasePrice = item.PurchasePrice,
+                SellingPrice = item.SellingPrice,
+                Description = $"Bisubijwe muri {depotNom} (Qty: {data.Quantity}) kuva kuri {item.AgenceName}. Motif: {data.Motif}",
+                DateAction = DateTime.Now
+            };
+            DbContext.StockHistoriques.Add(historique);
+
+            await DbContext.SaveChangesAsync();
+            Snackbar.Add($"Bisubijwe muri {depotNom} neza!", Severity.Success);
+
+            agencesList = await DbContext.Agences.AsNoTracking().ToListAsync();
+            allAgenceStocks = await DbContext.AgenceStocks.AsNoTracking().OrderByDescending(s => s.LastUpdated).ToListAsync();
+            await ChargerCommandesAsync();
+            FilterStocks();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Erreur: {ex.Message}", Severity.Error);
+        }
+    }
+}

@@ -1,0 +1,270 @@
+@page "/dette-ancienne"
+@rendermode InteractiveServer
+@using JacksonBusinessCenter.Services
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@inject UserSessionService UserSession
+
+<div style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; color:white; padding:10px 15px; border-radius:10px; margin-bottom:10px;">
+    <MudText Typo="Typo.h4" Class="mb-0 font-weight-bold" Style="margin:0;">📜 Ideni rya Kera</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="vente">← Subira muri Vente</MudButton>
+</div>
+
+<div class="card p-3 mb-3" style="border:2px solid #f59e0b; background:#fffbeb;">
+    <b>📜 Kwandika Ideni rya Kera — Total Gusa, Nta Details</b>
+    <small class="d-block text-muted">Umukiliya yatwaye ibintu kera, utazi details — andika amahera yose abereyemo gusa. Ahita yiyongera kw'ideni ry'amafacture asanzwe.</small>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+        @* 🔍 RECHERCHE CLIENT — aho kuba select gusa *@
+        <div style="position:relative; max-width:280px; width:100%;">
+            <input type="text" class="form-control" placeholder="🔍 Shaka umukiliya..."
+                   @bind="rechercheClient" @bind:event="oninput" @bind:after="OnRechercheClientInput"
+                   @onfocus="() => afficherListeClients = true" />
+            @if (afficherListeClients && ClientsFiltres.Any())
+            {
+                <div style="position:absolute; top:100%; left:0; right:0; z-index:1000; background:white; border:1.5px solid #f59e0b; border-radius:8px; max-height:220px; overflow-y:auto; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+                    @foreach (var c in ClientsFiltres)
+                    {
+                        <div @onclick="() => ChoisirClient(c)"
+                             style="padding:8px 12px; cursor:pointer; border-bottom:1px solid #f1f5f9; font-weight:@(c.Id == clientId ? "700" : "400"); background:@(c.Id == clientId ? "#fffbeb" : "white");">
+                            @c.Name
+                        </div>
+                    }
+                </div>
+            }
+            @if (afficherListeClients && !ClientsFiltres.Any() && !string.IsNullOrWhiteSpace(rechercheClient))
+            {
+                <div style="position:absolute; top:100%; left:0; right:0; z-index:1000; background:white; border:1.5px solid #f59e0b; border-radius:8px; padding:8px 12px; color:#64748b;">
+                    Nta mukiliya abonetse: "@rechercheClient"
+                </div>
+            }
+        </div>
+        
+        <input type="number" class="form-control" style="max-width:220px" placeholder="Total ex: 150000"
+               @bind="montant" min="1" />
+        <input type="datetime-local" @bind="datePaiement" style="height:40px;border:1.5px solid #f59e0b;border-radius:8px;padding:0 10px;font-weight:700" />
+        <input type="text" class="form-control" style="max-width:340px" placeholder="Motif / Description ex: Yaguze imiti ku nguzo..."
+               @bind="description" />
+        <MudButton Variant="Variant.Filled" Color="Color.Warning" OnClick="EnregistrerDetteAncienne">💾 Andika Ideni rya Kera</MudButton>
+    </div>
+    @if (clientId != 0)
+    {
+        <div class="mt-2" style="font-size:14px;">
+            
+            @if (montant > 0)
+            {
+                <span> + Ideni rya kera: <b>@montant.ToString("N0") FBU</b> = </span>
+                <b style="color:#dc2626;">Total nshya: @((GetResteClient(clientId) + montant).ToString("N0")) FBU</b>
+            }
+        </div>
+    }
+</div>
+
+<div class="card p-3 mb-3">
+    <b>🔍 Raba Ideni rya Kera ryanditswe</b>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+        <input class="form-control" style="max-width:280px" placeholder="Shaka izina ry'umukiliya..." @bind="recherche" @bind:event="oninput" />
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadData">🔄 Refresh</MudButton>
+    </div>
+</div>
+
+<table class="table table-striped" style="background:white; border-radius:10px; overflow:hidden;">
+    <thead style="background:#0f172a; color:white;">
+        <tr><th>Itariki</th><th>Numero</th><th>Umukiliya</th><th>Motif / Description</th><th>Total Ideni rya Kera</th><th>Yishyuwe</th><th>Asigayemo (Reste)</th><th>Ibikorwa</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var f in DettesAnciennesFiltrees)
+        {
+            <tr>
+                <td>@f.DateFacture.ToString("dd/MM/yyyy HH:mm")</td>
+                <td><b>@f.NumeroFacture</b></td>
+                <td>@GetNomClient(f.ClientId)</td>
+                <td style="max-width:220px;">@GetMotif(f)</td>
+                <td>@f.TotalMontant.ToString("N0") FBU</td>
+                <td style="color:green;">@GetPaye(f).ToString("N0") FBU</td>
+                <td style="color:red;"><b>@GetReste(f).ToString("N0") FBU</b></td>
+                <td>
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" Href="paiement-dettes">💰 Ishyura</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => SupprimerDette(f.Id)">🗑 Siba</MudButton>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<div class="mt-3 p-3" style="background:#fef2f2; border:1px solid #fca5a5; border-radius:10px;">
+    <b>Total Ideni rya Kera ryose ritarishyurwa: @DettesAnciennes.Sum(f => GetReste(f)).ToString("N0") FBU</b>
+</div>
+
+@code {
+    private List<Client> clientsList = new();
+    private List<Facture> toutesFactures = new();
+    private int clientId = 0;
+    private decimal montant = 0;
+    private DateTime datePaiement = DateTime.Now;
+    private string description = "";
+    private string recherche = "";
+    private string rechercheClient = "";
+    private bool afficherListeClients = false;
+
+    private List<Facture> DettesAnciennes => toutesFactures
+        .Where(f => (f.NumeroFacture ?? "").StartsWith("ANC-"))
+        .OrderByDescending(f => f.Id).ToList();
+
+    private List<Facture> DettesAnciennesFiltrees => string.IsNullOrWhiteSpace(recherche)
+        ? DettesAnciennes
+        : DettesAnciennes.Where(f => GetNomClient(f.ClientId).Contains(recherche, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    // 🔍 Clients filtrés par ce que tu tapes
+    private List<Client> ClientsFiltres => string.IsNullOrWhiteSpace(rechercheClient)
+        ? clientsList.Take(50).ToList()
+        : clientsList.Where(c => (c.Name ?? "").Contains(rechercheClient, StringComparison.OrdinalIgnoreCase)).Take(50).ToList();
+
+    private void OnRechercheClientInput()
+    {
+        // Dès que tu retapes, l'ancien choix est annulé — il faut re-sélectionner
+        clientId = 0;
+        afficherListeClients = true;
+    }
+
+    private void ChoisirClient(Client c)
+    {
+        clientId = c.Id;
+        rechercheClient = c.Name ?? "";
+        afficherListeClients = false;
+    }
+
+    private string GetNomClient(int idClient)
+    {
+        return clientsList.FirstOrDefault(c => c.Id == idClient)?.Name ?? $"Client {idClient}";
+    }
+
+    // Ideni ry'umukiliya muri Factures ZOSE (Factures zisanzwe + Dette Ancienne) — niyo Vente na Paiement bisoma
+    private decimal GetResteClient(int idClient)
+    {
+        return toutesFactures.Where(f => f.ClientId == idClient).Sum(f => GetReste(f));
+    }
+
+    private string GetMotif(Facture f)
+    {
+        // QrCodeData: "Dette Ancienne|Paye:0|Dette:150000|Motif:Yaguze imiti..."
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(f.QrCodeData) && f.QrCodeData.Contains("Motif:"))
+            {
+                var part = f.QrCodeData.Split('|').FirstOrDefault(x => x.Trim().StartsWith("Motif:"));
+                if (part != null) return part.Replace("Motif:", "").Trim();
+            }
+        }
+        catch { }
+        return "";
+    }
+
+    private decimal GetPaye(Facture f)
+    {
+        // QrCodeData: "Dette Ancienne|Paye:0|Dette:150000" canke "Paye:50000|Dette:100000"
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(f.QrCodeData) && f.QrCodeData.Contains("Paye:"))
+            {
+                var part = f.QrCodeData.Split('|').FirstOrDefault(x => x.Trim().StartsWith("Paye:"));
+                if (part != null && decimal.TryParse(part.Replace("Paye:", "").Trim(), out var p)) return p;
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    private decimal GetReste(Facture f)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(f.QrCodeData) && f.QrCodeData.Contains("Dette:"))
+            {
+                var part = f.QrCodeData.Split('|').FirstOrDefault(x => x.Trim().StartsWith("Dette:"));
+                if (part != null && decimal.TryParse(part.Replace("Dette:", "").Trim(), out var d)) return d;
+            }
+        }
+        catch { }
+        return f.TotalMontant; // Niba QrCodeData idafise Dette:, Reste = Total (Paye=0)
+    }
+
+    private async Task EnregistrerDetteAncienne()
+    {
+        if (clientId == 0) { Snackbar.Add("Hitamo Umukiliya!", Severity.Warning); return; }
+        if (montant <= 0) { Snackbar.Add("Andika Total ideni rya kera > 0!", Severity.Warning); return; }
+
+        var nomClient = clientsList.FirstOrDefault(c => c.Id == clientId)?.Name ?? "";
+        bool? confirm = await JS.InvokeAsync<bool>("confirm",
+            $"Umeze neza ko {nomClient} abereyemo Ideni rya Kera rya {montant:N0} FBU?\nIdeni asanzwe: {GetResteClient(clientId):N0} FBU\nTotal nshya: {(GetResteClient(clientId) + montant):N0} FBU");
+        if (confirm != true) return;
+
+        try
+        {
+            using var db = DbFactory.CreateDbContext();
+            var client = await db.Clients.FindAsync(clientId);
+            if (client == null) { Snackbar.Add("Umukiliya ntabonetse!", Severity.Error); return; }
+
+            // Facture IMWE gusa — nta ligne ya produit, nta details. Niyo mpamvu ihita yiyongera kw'ideni.
+            // Motif ibikwa muri QrCodeData — nta colonne nshya, nta migration ikenewe. Ideni rya kera ryanditswe mbere rirakora nk'uko.
+            var motifPropre = (description ?? "").Replace("|", " ").Trim();
+            var facture = new Facture
+            {
+                ClientId = clientId,
+                EstDette = true,
+                EstAnnule = false,
+                AgenceId = UserSession.GetEffectiveAgenceId(),
+                CreatedBy = UserSession.GetEffectiveUsername(),
+                NumeroFacture = "ANC-" + datePaiement.ToString("yyyyMMdd-HHmmss"),
+                DateFacture = datePaiement,
+                TotalMontant = montant,
+                QrCodeData = $"Dette Ancienne|Paye:0|Dette:{montant}|Motif:{motifPropre}",
+            };
+            db.Factures.Add(facture);
+            await db.SaveChangesAsync();
+
+            Snackbar.Add($"✅ Ideni rya Kera rya {montant:N0} FBU ryanditswe! Ubu {client.Name} abereyemo Total: {GetResteClient(clientId):N0} FBU", Severity.Success);
+            montant = 0;
+            clientId = 0;
+            description = "";
+            rechercheClient = "";
+            afficherListeClients = false;
+            datePaiement = DateTime.Now;
+            await LoadData();
+        }
+        catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); }
+    }
+
+    private async Task SupprimerDette(int factureId)
+    {
+        bool? confirm = await JS.InvokeAsync<bool>("confirm", "Urashaka gusiba iri Deni rya Kera? Niba umukiliya yarishyuye igice, ntugisibe — jya muri Paiement.");
+        if (confirm != true) return;
+        try
+        {
+            using var db = DbFactory.CreateDbContext();
+            var f = await db.Factures.FindAsync(factureId);
+            if (f == null) return;
+            db.Factures.Remove(f);
+            await db.SaveChangesAsync();
+            Snackbar.Add("✅ Ideni rya Kera ryasibwe.", Severity.Success);
+            await LoadData();
+        }
+        catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); }
+    }
+
+    protected override async Task OnInitializedAsync() { await LoadData(); }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            using var db = DbFactory.CreateDbContext();
+            clientsList = await db.Clients.AsNoTracking().OrderBy(c => c.Name).ToListAsync();
+            toutesFactures = await db.Factures.AsNoTracking().OrderByDescending(f => f.Id).ToListAsync();
+        }
+        catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); }
+    }
+}

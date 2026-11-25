@@ -1,0 +1,215 @@
+﻿@page "/agence-stock"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@inject JacksonBusinessCenter.Data.AppDbContext DbContext
+@inject IDbContextFactory<JacksonBusinessCenter.Data.AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+@inject JacksonBusinessCenter.Services.UserSessionService UserSessionService
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthStateProvider
+
+<!-- Top Header -->
+<MudCard Elevation="3" Class="pa-4 mb-4 rounded-xl" Style="background: linear-gradient(135deg, #00897b 0%, #004d40 100%); color: white;">
+    <div class="d-flex align-center gap-3">
+        <div style="background-color: rgba(255, 255, 255, 0.2); border-radius: 12px; padding: 12px;">
+            <MudIcon Icon="@Icons.Material.Filled.Store" Size="Size.Large" Style="color: white;" />
+        </div>
+        <div>
+            <MudText Typo="Typo.h5" Class="font-weight-bold">Ububiko bw'Amashami (Stock Agence)</MudText>
+            <MudText Typo="Typo.body2" Style="opacity: 0.85;">Kureba ibicuruzwa byemejwe (Valide) bikagera muri buri agence</MudText>
+        </div>
+    </div>
+</MudCard>
+
+<!-- Amakuru y'Amafaranga (Capital n'Inyungu) - HIDDEN FOR IDENI + USER -->
+@if (!isIdeni && !isUser)
+{
+<div class="d-flex gap-4 mb-4" style="flex-wrap: wrap;">
+    <MudPaper Class="pa-4 d-flex align-center gap-3" Elevation="2" Style="background: #e3f2fd; border-left: 5px solid #2196f3; min-width: 280px; flex: 1;">
+        <MudIcon Icon="@Icons.Material.Filled.AttachMoney" Color="Color.Primary" Size="Size.Large" />
+        <div>
+            <MudText Typo="Typo.caption" Class="text-uppercase text-secondary font-weight-bold">Capital (Stock)</MudText>
+            <MudText Typo="Typo.h6" Class="font-weight-bold" Style="color: #0d47a1;">@totalCapital.ToString("N0") FBU</MudText>
+        </div>
+    </MudPaper>
+    <MudPaper Class="pa-4 d-flex align-center gap-3" Elevation="2" Style="background: #e8f5e9; border-left: 5px solid #4caf50; min-width: 280px; flex: 1;">
+        <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Color="Color.Success" Size="Size.Large" />
+        <div>
+            <MudText Typo="Typo.caption" Class="text-uppercase text-secondary font-weight-bold">Inyungu Iteganyijwe</MudText>
+            <MudText Typo="Typo.h6" Class="font-weight-bold" Style="color: #1b5e20;">@totalProfit.ToString("N0") FBU</MudText>
+        </div>
+    </MudPaper>
+</div>
+}
+
+<MudCard Elevation="2" Class="pa-4 pa-md-6 rounded-xl">
+    <div class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-center gap-3 mb-4">
+        <div class="d-flex align-center gap-2">
+            <MudIcon Icon="@Icons.Material.Filled.Inventory" Color="Color.Success" />
+            <MudText Typo="Typo.h6" Class="font-weight-bold" Style="color: #2b2f42;">Urutonde rwa Stock zose ziri mu Masheki</MudText>
+        </div>
+        <div style="width: 280px;">
+            <select class="form-control" @bind="selectedAgenceId" @bind:after="FilterStocks" style="height: 40px; border: 1px solid #b0bec5; border-radius: 4px; padding: 0 12px; width: 100%; background-color: #fff; font-size: 14px;">
+                <option value="0">-- Amashami Yose --</option>
+                @if (agencesList != null)
+                {
+                    @foreach (var agence in agencesList)
+                    {
+                        <option value="@agence.Id">@agence.Name</option>
+                    }
+                }
+            </select>
+        </div>
+    </div>
+    <div style="border-radius: 12px; overflow: hidden; border: 1px solid #e0e0e0;">
+        <MudTable T="AgenceStock" Items="filteredStocks" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Height="450px" FixedHeader="true">
+            <HeaderContent>
+                <MudTh>Agence</MudTh>
+                <MudTh>Igicuruzwa</MudTh>
+                <MudTh>Category</MudTh>
+                <MudTh>Umubare (Qty)</MudTh>
+                @if (!isIdeni && !isUser)
+                {
+                <MudTh>Igiciro cyo Kugurisha</MudTh>
+                <MudTh>Agaciro kose</MudTh>
+                }
+                <MudTh>Igihe cyavuguruwe</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd><b>@context.AgenceName</b></MudTd>
+                <MudTd>@context.ProductName</MudTd>
+                <MudTd><MudChip T="string" Size="Size.Small" Color="Color.Info">@context.Category</MudChip></MudTd>
+                <MudTd><MudChip T="string" Size="Size.Small" Color="Color.Success">@context.Quantity</MudChip></MudTd>
+                @if (!isIdeni && !isUser)
+                {
+                <MudTd>@context.SellingPrice.ToString("N0") FBU</MudTd>
+                <MudTd><b>@((context.Quantity * context.SellingPrice).ToString("N0")) FBU</b></MudTd>
+                }
+                <MudTd>@context.LastUpdated.ToString("dd/MM/yyyy HH:mm")</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </div>
+</MudCard>
+
+@code {
+    private List<Agence> agencesList = new();
+    private List<AgenceStock> allAgenceStocks = new();
+    private List<AgenceStock> filteredStocks = new();
+    private int selectedAgenceId = 0;
+    private decimal totalCapital = 0;
+    private decimal totalProfit = 0;
+    private bool isAdmin => (UserSessionService.GetEffectiveRole()?.ToLower().Contains("admin") ?? false) || (UserSessionService.GetEffectiveRole()?.ToLower().Contains("super") ?? false) || UserSessionService.Role == "Admin" || UserSessionService.Role == "Sous Admin";
+    private bool isIdeni => (UserSessionService.GetEffectiveRole()?.ToLower().Contains("vendeur") ?? false) || (UserSessionService.GetEffectiveRole()?.ToLower().Contains("ideni") ?? false) || (UserSessionService.GetEffectiveRole()?.ToLower().Contains("dette") ?? false) || (UserSessionService.GetEffectiveRole()?.ToLower().Contains("credit") ?? false);
+    private bool isUser => (UserSessionService.GetEffectiveRole()?.ToLower().Contains("user") ?? false);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        CalculateStats();
+    }
+
+    private async Task<int> GetEffectiveAgenceIdAsync()
+    {
+        if (isAdmin) return 0;
+        if (UserSessionService.AgenceId > 0) return UserSessionService.AgenceId;
+        try
+        {
+            using var ctx = await DbFactory.CreateDbContextAsync();
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var identityName = authState.User.Identity?.Name ?? "";
+            var candidates = new List<string> { identityName ?? "", UserSessionService.Username ?? "", UserSessionService.GetEffectiveUsername() ?? "" }
+                .Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
+            foreach (var name in candidates)
+            {
+                var u = await ctx.Utilisateurs.AsNoTracking().FirstOrDefaultAsync(x => x.Username.ToLower() == name.ToLower());
+                if (u != null && u.AgenceId > 0) return u.AgenceId;
+            }
+        }
+        catch { }
+        return UserSessionService.AgenceId;
+    }
+
+    private async Task LoadData()
+    {
+        int effAgenceId = await GetEffectiveAgenceIdAsync();
+        
+        if (isAdmin)
+        {
+            // ADMIN: Abone Agence zose
+            agencesList = await DbContext.Agences.AsNoTracking().ToListAsync();
+            allAgenceStocks = await DbContext.AgenceStocks.AsNoTracking().OrderByDescending(s => s.LastUpdated).ToListAsync();
+            selectedAgenceId = 0;
+        }
+        else if (effAgenceId > 0)
+        {
+            agencesList = await DbContext.Agences.Where(a => a.Id == effAgenceId).AsNoTracking().ToListAsync();
+            allAgenceStocks = await DbContext.AgenceStocks.Where(s => s.AgenceId == effAgenceId).AsNoTracking().OrderByDescending(s => s.LastUpdated).ToListAsync();
+            selectedAgenceId = effAgenceId;
+        }
+        else
+        {
+            // FIX: Ideni - Iyo F5 ikozwe ntihaze 0 kandi ntihaze Agence zose - gerageza usubize agence yiwe
+            try
+            {
+                using var ctx = await DbFactory.CreateDbContextAsync();
+                var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+                var idName = authState.User.Identity?.Name ?? UserSessionService.Username ?? "";
+                if (!string.IsNullOrWhiteSpace(idName))
+                {
+                    var u = await ctx.Utilisateurs.AsNoTracking().FirstOrDefaultAsync(x => x.Username.ToLower() == idName.ToLower());
+                    if (u != null && u.AgenceId > 0)
+                    {
+                        agencesList = await ctx.Agences.Where(a => a.Id == u.AgenceId).AsNoTracking().ToListAsync();
+                        allAgenceStocks = await ctx.AgenceStocks.Where(s => s.AgenceId == u.AgenceId).AsNoTracking().OrderByDescending(s => s.LastUpdated).ToListAsync();
+                        selectedAgenceId = u.AgenceId;
+                    }
+                    else
+                    {
+                        // Security: Ideni ntabona zose
+                        agencesList = new List<Agence>();
+                        allAgenceStocks = new List<AgenceStock>();
+                    }
+                }
+                else
+                {
+                    agencesList = new List<Agence>();
+                    allAgenceStocks = new List<AgenceStock>();
+                }
+            }
+            catch
+            {
+                agencesList = new List<Agence>();
+                allAgenceStocks = new List<AgenceStock>();
+            }
+        }
+        filteredStocks = allAgenceStocks;
+    }
+
+    private void CalculateStats()
+    {
+        totalCapital = filteredStocks.Sum(s => s.Quantity * s.PurchasePrice);
+        totalProfit = filteredStocks.Sum(s => s.Quantity * (s.SellingPrice - s.PurchasePrice));
+    }
+
+    private void FilterStocks()
+    {
+        if (isAdmin && selectedAgenceId == 0)
+        {
+            filteredStocks = allAgenceStocks;
+        }
+        else if (selectedAgenceId > 0)
+        {
+            filteredStocks = allAgenceStocks.Where(s => s.AgenceId == selectedAgenceId).ToList();
+        }
+        else if (!isAdmin)
+        {
+            // Ideni ntabwo ashobora kubona Amashami Yose
+            filteredStocks = allAgenceStocks;
+        }
+        else
+        {
+            filteredStocks = allAgenceStocks;
+        }
+        CalculateStats();
+    }
+}

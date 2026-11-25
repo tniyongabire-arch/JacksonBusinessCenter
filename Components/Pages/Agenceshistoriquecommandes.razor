@@ -1,0 +1,277 @@
+﻿@page "/agences-historique-commandes"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.Authorization
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@using JacksonBusinessCenter.Services
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ISnackbar Snackbar
+@inject UserSessionService UserSession
+
+@{
+    bool isAgentStock = (UserSession.GetEffectiveRole()?.ToLower().Contains("stock") ?? false);
+}
+
+<MudCard Elevation="3" Class="pa-4 mb-4 rounded-xl" Style="background: linear-gradient(135deg, #1976D2 0%, #0D47A1 100%); color: white;">
+    <div class="d-flex justify-space-between align-center flex-wrap gap-3">
+        <div class="d-flex align-center gap-3">
+            <div style="background-color: rgba(255, 255, 255, 0.2); border-radius: 12px; padding: 12px;">
+                <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Large" Style="color: white;" />
+            </div>
+            <div>
+                <MudText Typo="Typo.h5" Class="font-weight-bold">Historique y'Amateka ya Commandes z'Agences</MudText>
+                <MudText Typo="Typo.body2" Style="opacity: 0.85;">Reba amateka yose, details z'ibicuruzwa, prix d'achat, prix de vente n'inyungu (bénéfice)</MudText>
+            </div>
+        </div>
+        <div>
+            <MudChip T="string" Icon="@Icons.Material.Filled.Person" Style="background-color: white; color: #0D47A1; font-weight: bold;">
+                System User: @loggedInUsername - @UserSession.GetEffectiveRole()
+            </MudChip>
+        </div>
+    </div>
+</MudCard>
+
+<MudCard Elevation="2" Class="pa-4 pa-md-6 rounded-xl">
+    <MudGrid Class="mb-4">
+        <MudItem xs="12" sm="3">
+            <label class="form-label font-weight-bold mb-1" style="font-size: 0.85rem; color: #555;">Hitamo Agence</label>
+            <select class="form-control" @bind="searchAgenceName" style="height: 40px; border-radius: 8px; border: 1px solid #ccc; padding: 0 12px; width: 100%; font-size: 0.9rem; background: white;">
+                <option value="">-- Agence Zose --</option>
+                @if (agencesList != null)
+                {
+                    @foreach (var agence in agencesList)
+                    {
+                        <option value="@agence.Name">@agence.Name</option>
+                    }
+                }
+            </select>
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <label class="form-label font-weight-bold mb-1" style="font-size: 0.85rem; color: #555;">Kuva (Itariki)</label>
+            <input type="date" class="form-control" @bind="startDate" style="height: 40px; border-radius: 8px; border: 1px solid #ccc; padding: 0 12px; width: 100%; font-size: 0.9rem; background: white;" />
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <label class="form-label font-weight-bold mb-1" style="font-size: 0.85rem; color: #555;">Kugeza (Itariki)</label>
+            <input type="date" class="form-control" @bind="endDate" style="height: 40px; border-radius: 8px; border: 1px solid #ccc; padding: 0 12px; width: 100%; font-size: 0.9rem; background: white;" />
+        </MudItem>
+        <MudItem xs="12" sm="3" Class="d-flex align-end">
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadData" FullWidth="true" Style="height: 40px;">
+                <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" Class="mr-1" /> Vugurura
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+
+    @* ===== PRIX D'ACHAT GLOBAL, PRIX DE VENTE GLOBAL, BENEFICE GLOBAL - BIHISHWE KURI AGENT STOCK ===== *@
+    @if (!isAgentStock)
+    {
+    <MudGrid Class="mb-3">
+        <MudItem xs="12" sm="4">
+            <div class="p-3 rounded d-flex flex-column" style="background-color: #fff3e0; border: 1px solid #ffe0b2;">
+                <span style="font-size: 0.8rem; color: #e65100; font-weight: bold;">Prix d'Achat Global (Zemewe):</span>
+                <span style="color: #e65100; font-weight: bold; font-size: 1rem;">@TotalFilteredPurchasePrice.ToString("N0") Fbu</span>
+            </div>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <div class="p-3 rounded d-flex flex-column" style="background-color: #e3f2fd; border: 1px solid #bbdefb;">
+                <span style="font-size: 0.8rem; color: #0d47a1; font-weight: bold;">Prix de Vente Global (Zemewe):</span>
+                <span style="color: #0d47a1; font-weight: bold; font-size: 1rem;">@TotalFilteredSellingPrice.ToString("N0") Fbu</span>
+            </div>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <div class="p-3 rounded d-flex flex-column" style="background-color: #e8f5e9; border: 1px solid #c8e6c9;">
+                <span style="font-size: 0.8rem; color: #2e7d32; font-weight: bold;">Bénéfice Global (Zemewe):</span>
+                <span style="color: #2e7d32; font-weight: bold; font-size: 1rem;">@TotalFilteredBenefice.ToString("N0") Fbu</span>
+            </div>
+        </MudItem>
+    </MudGrid>
+    }
+
+    <div style="border-radius: 12px; overflow: hidden; border: 1px solid #e0e0e0;">
+        <MudTable Items="FilteredGroupedCommandes" T="AgenceCommandeGroup" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Height="480px" FixedHeader="true">
+            <HeaderContent>
+                <MudTh>Itariki & Isaha</MudTh>
+                <MudTh>Agence</MudTh>
+                <MudTh>Uwakoze (Commande)</MudTh>
+                @if (!isAgentStock)
+                {
+                    <MudTh>Igiteranyo cy'Imari / Ibikorwa</MudTh>
+                }
+                <MudTh>Statut</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.DateCommande.ToString("dd/MM/yyyy HH:mm")</MudTd>
+                <MudTd><b>@context.AgenceName</b></MudTd>
+                <MudTd><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">@context.UserName</MudChip></MudTd>
+                @if (!isAgentStock)
+                {
+                <MudTd>
+                    @if (context.Status == "Annulée")
+                    {
+                        <span style="color: #d32f2f; font-weight: bold; font-style: italic;">(Commande Annulée - Ntiharurwa mu ma-totals)</span>
+                    }
+                    else
+                    {
+                        <div style="font-size: 0.82rem;">
+                            <div>Items: <b>@context.Items.Sum(i => i.Quantity)</b></div>
+                            <div>Achat: <span style="color: #e65100; font-weight: bold;">@context.TotalPurchasePrice.ToString("N0")</span></div>
+                            <div>Vente: <span style="color: #0d47a1; font-weight: bold;">@context.TotalSellingPrice.ToString("N0")</span></div>
+                            <div>Bénéfice: <span style="color: #2e7d32; font-weight: bold;">@context.TotalBenefice.ToString("N0")</span></div>
+                        </div>
+                    }
+                </MudTd>
+                }
+                <MudTd>
+                    @if (context.Status == "En Attente") { <MudChip T="string" Size="Size.Small" Color="Color.Warning">@context.Status</MudChip> }
+                    else if (context.Status == "Validée") { <MudChip T="string" Size="Size.Small" Color="Color.Success">@context.Status</MudChip> }
+                    else if (context.Status == "Annulée") { <MudChip T="string" Size="Size.Small" Color="Color.Dark">@context.Status</MudChip> }
+                    else { <MudChip T="string" Size="Size.Small" Color="Color.Error">@context.Status</MudChip> }
+                </MudTd>
+            </RowTemplate>
+            <ChildRowContent>
+                <MudTr>
+                    <td colspan="@(isAgentStock ? 4 : 5)" style="background-color: #f8f9fa; padding: 12px;">
+                        <div class="px-2">
+                            <MudText Typo="Typo.subtitle2" Class="font-weight-bold mb-2" Style="color: #0D47A1;">
+                                <MudIcon Icon="@Icons.Material.Filled.ListAlt" Size="Size.Small" Class="mr-1" /> Details y'Ibicuruzwa n'Imari by'iyi Commande:
+                            </MudText>
+                            <table class="table table-sm table-bordered mb-0" style="background: white; font-size: 0.85rem;">
+                                <thead style="background-color: #e3f2fd;">
+                                    <tr>
+                                        <th>Igicuruzwa</th>
+                                        <th>Fournisseur</th>
+                                        <th>Quantité</th>
+                                        @if (!isAgentStock)
+                                        {
+                                            <th>Prix d'Achat</th>
+                                            <th>Prix de Vente</th>
+                                            <th>Bénéfice</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var subItem in context.Items)
+                                    {
+                                        var totalAchatLigne = subItem.PurchasePrice * subItem.Quantity;
+                                        var totalVenteLigne = subItem.SellingPrice * subItem.Quantity;
+                                        var beneficeLigne = (subItem.SellingPrice - subItem.PurchasePrice) * subItem.Quantity;
+                                        <tr>
+                                            <td><b>@subItem.ProductName</b></td>
+                                            <td>@subItem.Fournisseur</td>
+                                            <td>@subItem.Quantity</td>
+                                            @if (!isAgentStock)
+                                            {
+                                                <td>@totalAchatLigne.ToString("N0") <span style="font-size: 0.75rem; color: #777;">(@subItem.PurchasePrice.ToString("N0"))</span></td>
+                                                <td>@totalVenteLigne.ToString("N0") <span style="font-size: 0.75rem; color: #777;">(@subItem.SellingPrice.ToString("N0"))</span></td>
+                                                <td style="color: #2e7d32; font-weight: bold;">@beneficeLigne.ToString("N0")</td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </td>
+                </MudTr>
+            </ChildRowContent>
+        </MudTable>
+    </div>
+</MudCard>
+
+@code {
+    private List<Agence> agencesList = new();
+    private List<AgenceCommandeGroup> groupedCommandes = new();
+    private string searchAgenceName = string.Empty;
+    private DateTime startDate = DateTime.Today.AddDays(-7);
+    private DateTime endDate = DateTime.Today;
+    private string loggedInUsername = "Utilisateur";
+
+    private IEnumerable<AgenceCommandeGroup> FilteredGroupedCommandes
+    {
+        get
+        {
+            var query = groupedCommandes.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(searchAgenceName))
+            {
+                query = query.Where(g => g.AgenceName.Equals(searchAgenceName, StringComparison.OrdinalIgnoreCase));
+            }
+            query = query.Where(g => g.DateCommande.Date >= startDate.Date && g.DateCommande.Date <= endDate.Date);
+            return query;
+        }
+    }
+
+    private decimal TotalFilteredPurchasePrice => FilteredGroupedCommandes.Where(g => g.Status != "Annulée").Sum(g => g.TotalPurchasePrice);
+    private decimal TotalFilteredSellingPrice => FilteredGroupedCommandes.Where(g => g.Status != "Annulée").Sum(g => g.TotalSellingPrice);
+    private decimal TotalFilteredBenefice => FilteredGroupedCommandes.Where(g => g.Status != "Annulée").Sum(g => g.TotalBenefice);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        if (user.Identity != null && user.Identity.IsAuthenticated && !string.IsNullOrEmpty(user.Identity.Name))
+        {
+            loggedInUsername = user.Identity.Name;
+        }
+        else if (!string.IsNullOrEmpty(UserSession.GetEffectiveUsername()))
+        {
+            loggedInUsername = UserSession.GetEffectiveUsername();
+        }
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            using var context = await DbFactory.CreateDbContextAsync();
+            agencesList = await context.Agences.ToListAsync();
+            var zose = await context.AgenceCommandes.OrderByDescending(c => c.DateCommande).ToListAsync();
+            bool hasChanges = false;
+            foreach (var cmd in zose)
+            {
+                if (cmd.Status == "En Attente" && (DateTime.Now - cmd.DateCommande).TotalHours > 24)
+                {
+                    cmd.Status = "Expirée";
+                    context.AgenceCommandes.Update(cmd);
+                    hasChanges = true;
+                }
+                if (string.IsNullOrWhiteSpace(cmd.UserName))
+                {
+                    cmd.UserName = loggedInUsername;
+                    context.AgenceCommandes.Update(cmd);
+                    hasChanges = true;
+                }
+            }
+            if (hasChanges) { await context.SaveChangesAsync(); }
+            groupedCommandes = zose
+                .GroupBy(c => new { c.DateCommande, c.AgenceName, c.UserName, c.Status })
+                .Select(g => new AgenceCommandeGroup
+                {
+                    DateCommande = g.Key.DateCommande,
+                    AgenceName = g.Key.AgenceName,
+                    UserName = !string.IsNullOrWhiteSpace(g.Key.UserName) ? g.Key.UserName : loggedInUsername,
+                    Status = g.Key.Status,
+                    Items = g.ToList()
+                })
+                .OrderByDescending(g => g.DateCommande)
+                .ToList();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Habaye ikibazo mu gushaka amakuru y'amateka: " + ex.Message, Severity.Error);
+        }
+    }
+
+    public class AgenceCommandeGroup
+    {
+        public DateTime DateCommande { get; set; }
+        public string AgenceName { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public List<AgenceCommande> Items { get; set; } = new();
+        public decimal TotalPurchasePrice => Items.Sum(i => i.PurchasePrice * i.Quantity);
+        public decimal TotalSellingPrice => Items.Sum(i => i.SellingPrice * i.Quantity);
+        public decimal TotalBenefice => Items.Sum(i => (i.SellingPrice - i.PurchasePrice) * i.Quantity);
+    }
+}

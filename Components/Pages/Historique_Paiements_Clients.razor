@@ -1,0 +1,241 @@
+@page "/historique-paiements-clients"
+@layout EmptyLayout
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<div style="min-height:100vh;background:linear-gradient(135deg,#f0fdf4,#dcfce7,#bbf7d0);padding:20px;font-family:Segoe UI,system-ui,sans-serif">
+<div style="max-width:1100px;margin:0 auto">
+
+@* ===== HEADER ECRAN ===== *@
+<div class="no-print" style="background:linear-gradient(135deg,#14532d,#16a34a);color:#fff;padding:18px 22px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+<div><h2 style="margin:0">🧾 HISTORIQUE - Paiement des Clients</h2><small>Factures zose zarihishijwe - uko zarihishijwe</small></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button @onclick="Imprimer" style="background:#fff;color:#14532d;border:none;padding:8px 16px;border-radius:20px;font-weight:800;cursor:pointer">🖨️ Imprimer</button>
+<button @onclick='()=>Nav.NavigateTo("/paiement-dettes")' style="background:#fff;color:#14532d;border:none;padding:8px 16px;border-radius:20px;font-weight:800;cursor:pointer">⬅ Retour Paiement</button>
+</div>
+</div>
+
+@* ===== ENTETE IMPRESSION PROFESSIONNELLE ===== *@
+<div class="print-only" style="display:none">
+<div style="text-align:center;border-bottom:3px solid #14532d;padding-bottom:10px;margin-bottom:12px">
+<h1 style="margin:0;color:#14532d;font-size:26px">JACKSON BUSINESS CENTER</h1>
+<div style="font-size:13px;color:#475569">Pharmacie de Gros - Bujumbura, Burundi</div>
+<h2 style="margin:8px 0 2px;color:#14532d;font-size:18px">HISTORIQUE DES PAIEMENTS CLIENTS</h2>
+<div style="font-size:12px;color:#64748b">Imprimé le : @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</div>
+@if (!string.IsNullOrWhiteSpace(rechercheClient)) { <div style="font-size:13px;font-weight:700;margin-top:4px">Client : @rechercheClient</div> }
+@if (dateDebut.HasValue || dateFin.HasValue) { <div style="font-size:13px">Période : @(dateDebut?.ToString("dd/MM/yyyy") ?? "...") au @(dateFin?.ToString("dd/MM/yyyy") ?? "...")</div> }
+</div>
+</div>
+
+@* ===== FILTRES ===== *@
+<div class="no-print" style="background:#fff;border-radius:14px;border:1.5px solid #86efac;padding:14px;margin-top:16px">
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<input @bind="rechercheClient" @bind:event="oninput" placeholder="🔍 Shakisha client..." style="flex:1;min-width:180px;height:40px;border:1.5px solid #86efac;border-radius:8px;padding:0 10px" />
+<input @bind="rechercheBordereau" @bind:event="oninput" placeholder="🧾 Bordereau..." style="width:180px;height:40px;border:1.5px solid #86efac;border-radius:8px;padding:0 10px" />
+<select @bind="filtreMode" style="height:40px;border:1.5px solid #86efac;border-radius:8px;padding:0 10px">
+<option value="">Tous les modes</option>
+<option>CASH</option><option>MOBILE MONEY</option><option>BANQUE</option><option>BIJE</option><option>BANCOBU</option><option>COOPEC</option><option>Autres</option>
+</select>
+<input type="date" @bind="dateDebut" style="height:40px;border:1.5px solid #86efac;border-radius:8px;padding:0 10px" />
+<input type="date" @bind="dateFin" style="height:40px;border:1.5px solid #86efac;border-radius:8px;padding:0 10px" />
+<button @onclick="EffacerFiltres" style="background:#e2e8f0;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:700">✕ Effacer</button>
+</div>
+</div>
+
+@* ===== TOTAUX ECRAN ===== *@
+<div class="no-print" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px">
+<div style="background:#fff;border:1.5px solid #86efac;border-radius:12px;padding:12px;text-align:center"><small>✅ TOTAL YISHIZWE</small><div style="font-size:20px;font-weight:900;color:#16a34a">@TotalPaye.ToString("N0") BIF</div></div>
+<div style="background:#fff;border:1.5px solid #86efac;border-radius:12px;padding:12px;text-align:center"><small>📄 FACTURES ZARIHISHijWE</small><div style="font-size:20px;font-weight:900">@LignesFiltrees.Count</div></div>
+<div style="background:#fff;border:1.5px solid #86efac;border-radius:12px;padding:12px;text-align:center"><small>💰 CASH</small><div style="font-size:20px;font-weight:900">@TotalParMode("CASH").ToString("N0") BIF</div></div>
+<div style="background:#fff;border:1.5px solid #86efac;border-radius:12px;padding:12px;text-align:center"><small>🏦 HORS CASH</small><div style="font-size:20px;font-weight:900">@TotalHorsCash.ToString("N0") BIF</div></div>
+<div style="background:#fff;border:1.5px solid #fca5a5;border-radius:12px;padding:12px;text-align:center"><small>📈 RESTE DETTE</small><div style="font-size:20px;font-weight:900;color:#dc2626">@TotalReste.ToString("N0") BIF</div></div>
+</div>
+
+@* ===== TOTAUX IMPRESSION ===== *@
+<div class="print-only" style="display:none;margin-top:10px">
+<table style="width:100%;border-collapse:collapse;border:1.5px solid #14532d">
+<tr><td style="padding:8px;border:1px solid #ccc"><b>Total Payé</b></td><td style="padding:8px;border:1px solid #ccc;text-align:right"><b>@TotalPaye.ToString("N0") BIF</b></td><td style="padding:8px;border:1px solid #ccc"><b>CASH</b></td><td style="padding:8px;border:1px solid #ccc;text-align:right"><b>@TotalParMode("CASH").ToString("N0") BIF</b></td></tr>
+<tr><td style="padding:8px;border:1px solid #ccc"><b>Nb Factures</b></td><td style="padding:8px;border:1px solid #ccc;text-align:right"><b>@LignesFiltrees.Count</b></td><td style="padding:8px;border:1px solid #ccc"><b>Hors CASH</b></td><td style="padding:8px;border:1px solid #ccc;text-align:right"><b>@TotalHorsCash.ToString("N0") BIF</b></td></tr>
+<tr><td style="padding:8px;border:1px solid #ccc"><b>Reste Dette</b></td><td style="padding:8px;border:1px solid #ccc;text-align:right"><b>@TotalReste.ToString("N0") BIF</b></td><td style="padding:8px;border:1px solid #ccc"></td><td style="padding:8px;border:1px solid #ccc"></td></tr>
+</table>
+</div>
+
+@if (chargement) { <p style="text-align:center;margin-top:20px">Chargement...</p> }
+else if (!LignesFiltrees.Any()) { <div style="background:#fff;border-radius:12px;padding:20px;text-align:center;margin-top:14px;color:#64748b">Nta paiement ibonetse kuri aya mafiltre 😊</div> }
+else {
+<div style="background:#fff;border-radius:14px;overflow:hidden;border:1.5px solid #86efac;margin-top:14px">
+<table style="width:100%;border-collapse:collapse">
+<thead><tr style="background:#dcfce7"><th style="padding:10px;text-align:left">Date Paiement</th><th style="padding:10px;text-align:left">Client</th><th style="padding:10px;text-align:left">Facture</th><th style="padding:10px;text-align:right">Total Facture</th><th style="padding:10px;text-align:right">Payé</th><th style="padding:10px;text-align:right">Reste</th><th style="padding:10px;text-align:left">Mode</th><th style="padding:10px;text-align:left">Bordereau</th><th style="padding:10px;text-align:left">Statut</th></tr></thead>
+<tbody>
+@foreach (var l in LignesFiltrees)
+{
+<tr style="border-bottom:1px solid #f1f5f9">
+<td style="padding:10px">@l.DatePaiement.ToString("dd/MM/yyyy HH:mm")</td>
+<td style="padding:10px"><b>@l.ClientNom</b></td>
+<td style="padding:10px"><b>@l.NumeroFacture</b></td>
+<td style="padding:10px;text-align:right">@l.TotalMontant.ToString("N0")</td>
+<td style="padding:10px;text-align:right;font-weight:800;color:#16a34a">@l.Paye.ToString("N0")</td>
+<td style="padding:10px;text-align:right;font-weight:800;color:#dc2626">@l.Reste.ToString("N0")</td>
+<td style="padding:10px"><span style="background:#dcfce7;padding:4px 10px;border-radius:20px;font-weight:700">@l.Mode</span></td>
+<td style="padding:10px">@(string.IsNullOrWhiteSpace(l.Bordereau) ? "-" : l.Bordereau)</td>
+<td style="padding:10px">@(l.Reste <= 0 ? "✅ Payé" : "⏳ Partiel")</td>
+</tr>
+}
+</tbody></table>
+</div>
+
+<h4 class="no-print" style="margin:20px 0 10px;color:#14532d">👥 Total par Client</h4>
+<div class="no-print" style="background:#fff;border-radius:14px;overflow:hidden;border:1.5px solid #86efac">
+<table style="width:100%;border-collapse:collapse">
+<thead><tr style="background:#dcfce7"><th style="padding:10px;text-align:left">Client</th><th style="padding:10px;text-align:right">Nb Paiements</th><th style="padding:10px;text-align:right">Total Payé</th><th style="padding:10px;text-align:right">Reste</th></tr></thead>
+<tbody>
+@foreach (var g in LignesFiltrees.GroupBy(x => x.ClientNom).OrderByDescending(x => x.Sum(y => y.Paye)))
+{
+<tr style="border-bottom:1px solid #f1f5f9"><td style="padding:10px"><b>@g.Key</b></td><td style="padding:10px;text-align:right">@g.Count()</td><td style="padding:10px;text-align:right;font-weight:800;color:#16a34a">@g.Sum(x => x.Paye).ToString("N0")</td><td style="padding:10px;text-align:right;font-weight:800;color:#dc2626">@g.Sum(x => x.Reste).ToString("N0")</td></tr>
+}
+</tbody></table>
+</div>
+}
+
+@* ===== PIED DE PAGE IMPRESSION ===== *@
+<div class="print-only" style="display:none;margin-top:30px">
+<div style="display:flex;justify-content:space-between;margin-top:20px">
+<div style="text-align:center"><div style="border-top:1px solid #000;padding-top:5px;width:200px">Signature Client</div></div>
+<div style="text-align:center"><div style="border-top:1px solid #000;padding-top:5px;width:200px">Signature Jackson Business Center</div></div>
+</div>
+<div style="text-align:center;font-size:11px;color:#64748b;margin-top:15px">Merci de votre confiance - Jackson Business Center</div>
+</div>
+
+</div></div>
+
+<style>
+    @@media print {
+        .sidebar, .top-row, .nav-menu, .navbar, .nav-scrollable,
+        header, footer, .no-print {
+            display: none !important;
+        }
+        body, .page, main, article, .content, .container-fluid {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            background: #fff !important;
+        }
+        .print-only { display: block !important; }
+        div { box-shadow: none !important; }
+        table { font-size: 12px !important; width: 100% !important; }
+        th { background: #eee !important; color: #000 !important; -webkit-print-color-adjust: exact; }
+        @@page { margin: 12mm; }
+    }
+    @@media screen {
+        .print-only { display: none !important; }
+    }
+</style>
+
+@code {
+    private bool chargement = true;
+    private List<LigneHistorique> toutes = new();
+    private string rechercheClient = "";
+    private string rechercheBordereau = "";
+    private string filtreMode = "";
+    private DateTime? dateDebut;
+    private DateTime? dateFin;
+
+    private List<LigneHistorique> LignesFiltrees => toutes
+        .Where(l => (string.IsNullOrWhiteSpace(rechercheClient) || l.ClientNom.Contains(rechercheClient, StringComparison.OrdinalIgnoreCase))
+            && (string.IsNullOrWhiteSpace(rechercheBordereau) || l.Bordereau.Contains(rechercheBordereau, StringComparison.OrdinalIgnoreCase))
+            && (string.IsNullOrWhiteSpace(filtreMode) || l.Mode == filtreMode || (filtreMode == "Autres" && l.Mode != "CASH" && l.Mode != "MOBILE MONEY" && l.Mode != "BANQUE" && l.Mode != "BIJE" && l.Mode != "BANCOBU" && l.Mode != "COOPEC"))
+            && (!dateDebut.HasValue || l.DatePaiement.Date >= dateDebut.Value.Date)
+            && (!dateFin.HasValue || l.DatePaiement.Date <= dateFin.Value.Date))
+        .OrderByDescending(l => l.DatePaiement).ToList();
+
+    private decimal TotalPaye => LignesFiltrees.Sum(l => l.Paye);
+    private decimal TotalReste => LignesFiltrees.Sum(l => l.Reste);
+    private decimal TotalHorsCash => LignesFiltrees.Where(l => l.Mode != "CASH").Sum(l => l.Paye);
+    private decimal TotalParMode(string m) => LignesFiltrees.Where(l => l.Mode == m).Sum(l => l.Paye);
+
+    protected override async Task OnInitializedAsync() => await Charger();
+
+    private async Task Charger()
+    {
+        chargement = true;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var factures = await db.Factures
+            .Where(f => !string.IsNullOrEmpty(f.NumeroFacture) && !f.NumeroFacture.StartsWith("MANUEL") && !f.NumeroFacture.StartsWith("DETTE") && !f.NumeroFacture.StartsWith("SAISIE"))
+            .Include(f => f.Client).ToListAsync();
+        toutes = factures
+            .Where(f => GetPayeFacture(f) > 0)
+            .Select(f => new LigneHistorique
+            {
+                ClientNom = f.Client != null ? f.Client.Name : "Client #" + f.ClientId,
+                NumeroFacture = f.NumeroFacture,
+                TotalMontant = f.TotalMontant,
+                Paye = GetPayeFacture(f),
+                Reste = GetResteDette(f),
+                Mode = GetMode(f),
+                Bordereau = GetBordereau(f),
+                DatePaiement = GetDatePaiement(f)
+            }).ToList();
+        chargement = false;
+    }
+
+    private void EffacerFiltres() { rechercheClient = ""; rechercheBordereau = ""; filtreMode = ""; dateDebut = null; dateFin = null; }
+
+    private async Task Imprimer()
+    {
+        await JS.InvokeVoidAsync("window.print");
+    }
+
+    private decimal GetResteDette(Facture f)
+    {
+        decimal reste = f.TotalMontant;
+        if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Dette:"))
+        {
+            try { var part = f.QrCodeData.Split("Dette:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal d)) reste = d; } catch { }
+        }
+        return reste;
+    }
+    private decimal GetPayeFacture(Facture f)
+    {
+        decimal paye = 0;
+        if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Paye:"))
+        {
+            try { var part = f.QrCodeData.Split("Paye:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal p)) paye = p; } catch { }
+        }
+        if (paye == 0 && !string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.StartsWith("SYNC:")) paye = f.TotalMontant - GetResteDette(f);
+        return paye;
+    }
+    private string GetMode(Facture f)
+    {
+        if (string.IsNullOrEmpty(f.QrCodeData)) return "-";
+        var part = f.QrCodeData.Split("|")[0].Trim();
+        return string.IsNullOrWhiteSpace(part) ? "-" : part;
+    }
+    private string GetBordereau(Facture f)
+    {
+        if (string.IsNullOrEmpty(f.QrCodeData) || !f.QrCodeData.Contains("Bordereau:")) return "";
+        try { return f.QrCodeData.Split("Bordereau:")[1].Split("|")[0].Trim(); } catch { return ""; }
+    }
+    private DateTime GetDatePaiement(Facture f)
+    {
+        if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Date:"))
+        {
+            try { var part = f.QrCodeData.Split("Date:")[1].Split("|")[0].Trim(); if (DateTime.TryParse(part, out var d)) return d; } catch { }
+        }
+        return f.DateFacture;
+    }
+
+    private class LigneHistorique
+    {
+        public string ClientNom { get; set; } = "";
+        public string NumeroFacture { get; set; } = "";
+        public decimal TotalMontant { get; set; }
+        public decimal Paye { get; set; }
+        public decimal Reste { get; set; }
+        public string Mode { get; set; } = "";
+        public string Bordereau { get; set; } = "";
+        public DateTime DatePaiement { get; set; }
+    }
+}

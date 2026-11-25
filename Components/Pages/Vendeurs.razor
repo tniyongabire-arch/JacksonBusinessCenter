@@ -1,0 +1,106 @@
+﻿@page "/vendeurs"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@inject AppDbContext DbContext
+@inject ISnackbar Snackbar
+
+<MudCard Elevation="3" Class="pa-4 mb-4 rounded-xl" Style="background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%); color: white;">
+    <div class="d-flex align-center gap-3">
+        <div style="background-color: rgba(255, 255, 255, 0.2); border-radius: 12px; padding: 12px;">
+            <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Large" Style="color: white;" />
+        </div>
+        <div>
+            <MudText Typo="Typo.h5" Class="font-weight-bold">Imitunganyirize y'Abakozi / Vendeurs (Facturation)</MudText>
+            <MudText Typo="Typo.body2" Style="opacity: 0.9;">Andika amakuru azagaragara kuri Facture (Izina, NIF, Telefoni...)</MudText>
+        </div>
+    </div>
+</MudCard>
+
+<MudGrid>
+    <!-- GICE CYA 1: KWANDIKA UMUVENDEUR MUSHYA -->
+    <MudItem xs="12" md="4">
+        <MudCard Elevation="2" Class="pa-4 rounded-xl">
+            <MudText Typo="Typo.h6" Class="font-weight-bold mb-3">Ongeraho Vendeur Mushya</MudText>
+
+            <MudTextField T="string" @bind-Value="newVendeur.Name" Label="Izina rya Vendeur / Ikigo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+            <MudTextField T="string" @bind-Value="newVendeur.Phone" Label="Nimero ya Telefoni" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+            <MudTextField T="string" @bind-Value="newVendeur.Email" Label="Imeyili (Email)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+            <MudTextField T="string" @bind-Value="newVendeur.Address" Label="Aho iherereye (Adresse)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+            <MudTextField T="string" @bind-Value="newVendeur.NIF" Label="NIF (Numero d'Identification Fiscale)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+            <MudTextField T="string" @bind-Value="newVendeur.RC" Label="Registre de Commerce (RC)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="SaveVendeur" Class="py-2 font-weight-bold">
+                Bika Vendeur
+            </MudButton>
+        </MudCard>
+    </MudItem>
+
+    <!-- GICE CYA 2: URUTONDE RW'ABA-VENDEURS BARIHO -->
+    <MudItem xs="12" md="8">
+        <MudCard Elevation="2" Class="pa-4 rounded-xl">
+            <MudText Typo="Typo.h6" Class="font-weight-bold mb-3">Abakozi / Vendeurs Banditse</MudText>
+
+            <MudTable T="Vendeur" Items="vendeursList" Hover="true" Dense="true" Elevation="0">
+                <HeaderContent>
+                    <MudTh>Izina</MudTh>
+                    <MudTh>Telefoni</MudTh>
+                    <MudTh>NIF / Adresero</MudTh>
+                    <MudTh Style="text-align:right">Ibikorwa</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd><b>@context.Name</b><br /><small style="color: gray;">@context.Email</small></MudTd>
+                    <MudTd>@context.Phone</MudTd>
+                    <MudTd>NIF: @context.NIF <br /><small>@context.Address</small></MudTd>
+                    <MudTd Style="text-align:right">
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="() => DeleteVendeur(context.Id)" />
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private Vendeur newVendeur = new();
+    private List<Vendeur> vendeursList = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadVendeurs();
+    }
+
+    private async Task LoadVendeurs()
+    {
+        vendeursList = await DbContext.Vendeurs.AsNoTracking().ToListAsync();
+    }
+
+    private async Task SaveVendeur()
+    {
+        if (string.IsNullOrWhiteSpace(newVendeur.Name))
+        {
+            Snackbar.Add("Andika izina rya Vendeur neza!", Severity.Warning);
+            return;
+        }
+
+        DbContext.Vendeurs.Add(newVendeur);
+        await DbContext.SaveChangesAsync();
+
+        Snackbar.Add("Vendeur yabitswe neza!", Severity.Success);
+        newVendeur = new(); // Gusukura form
+        await LoadVendeurs();
+    }
+
+    private async Task DeleteVendeur(int id)
+    {
+        var v = await DbContext.Vendeurs.FindAsync(id);
+        if (v != null)
+        {
+            DbContext.Vendeurs.Remove(v);
+            await DbContext.SaveChangesAsync();
+            Snackbar.Add("Vendeur yasibwe!", Severity.Info);
+            await LoadVendeurs();
+        }
+    }
+}

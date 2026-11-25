@@ -1,0 +1,159 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+@inject UserSessionService UserSession
+@inject IJSRuntime JS
+@implements IDisposable
+
+@using JacksonBusinessCenter.Services
+@using JacksonBusinessCenter.Services.Offline
+@using JacksonBusinessCenter.Components.Shared
+@using Microsoft.JSInterop
+
+@* ===== MUDBLAZOR PROVIDERS - GLOBAL FIX 25sec + POPOVER ===== *@
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<!-- OFFLINE INDICATOR -->
+<OfflineIndicator />
+
+@if (IsLoginPage())
+{
+    @Body
+}
+else
+{
+    <div class="page">
+        <div class="sidebar">
+            <NavMenu />
+        </div>
+
+        <main>
+            @* ===== TOP BAR ===== *@
+            <div class="top-row px-4 d-flex align-center justify-between"
+                 style="background-color: #ffffff; border-bottom: 1px solid #e0e0e0; height: 60px;">
+
+                <span class="font-weight-bold" style="color: #2575fc; font-size: 16px;">
+                    JACKSON BUSINESS CENTER
+                </span>
+
+                @* USER INFO *@
+                <div class="d-flex align-center mr-4" style="gap: 10px; margin-left: auto;">
+                    <div style="background-color: #2575fc; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px;">
+                        @userInitial
+                    </div>
+                    <div style="line-height: 1.2; text-align: left;">
+                        <div style="font-weight: 600; font-size: 14px; color: #333;">@userName</div>
+                        <div style="font-size: 11px; color: #666;">@userRole</div>
+                    </div>
+                </div>
+
+                @* DECONNEXION *@
+                <button type="button" @onclick="HandleLogout" @onclick:preventDefault="true"
+                        style="color:#ef4444; font-weight:bold; background:none; border:none; cursor:pointer; display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:6px;">
+                    <MudIcon Icon="@Icons.Material.Filled.Logout" Size="Size.Small" /> Déconnexion
+                </button>
+            </div>
+
+            @* ===== CONTENT ===== *@
+            <article class="content px-4 py-4" style="background-color: #f4f6f9; min-height: calc(100vh - 60px);">
+                @Body
+            </article>
+        </main>
+    </div>
+}
+
+@* ===== BLAZOR ERROR UI ===== *@
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private string userName = "Invité";
+    private string userInitial = "I";
+    private string userRole = "Utilisateur";
+    private bool _sessionRestored = false; // 🆕 GUSA — kugira LoadFromStorage ikorwe rimwe
+
+    protected override void OnInitialized()
+    {
+        UserSession.OnChange += OnUserSessionChanged;
+        LoadUserData();
+    }
+
+    protected override void OnParametersSet() => LoadUserData();
+
+    // 🆕 GUSA — Subiza session muri localStorage igihe page ifungutse / refresh / connexion igarutse
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_sessionRestored)
+        {
+            _sessionRestored = true;
+            try
+            {
+                await UserSession.LoadFromStorageAsync(JS);
+                LoadUserData();
+                StateHasChanged();
+            }
+            catch { }
+        }
+    }
+
+    private void OnUserSessionChanged()
+    {
+        InvokeAsync(() =>
+        {
+            LoadUserData();
+            StateHasChanged();
+        });
+    }
+
+    private void LoadUserData()
+    {
+        var displayName = !string.IsNullOrWhiteSpace(UserSession.FullName)
+           ? UserSession.FullName
+            : UserSession.Username;
+
+        if (!string.IsNullOrWhiteSpace(displayName))
+        {
+            userName = displayName;
+            userInitial = GetInitials(displayName);
+            userRole = !string.IsNullOrWhiteSpace(UserSession.Role) ? UserSession.Role : "Utilisateur";
+        }
+        else
+        {
+            userName = "Invité";
+            userInitial = "I";
+            userRole = "";
+        }
+    }
+
+    private static string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "U";
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+           ? $"{char.ToUpper(parts[0][0])}{char.ToUpper(parts[1][0])}"
+            : name[..Math.Min(2, name.Length)].ToUpper();
+    }
+
+    private async Task HandleLogout()
+    {
+        try { await UserSession.ClearStorageAsync(JS); } catch {} // 🆕 GUSA — suka session muri localStorage
+        UserSession.Logout();
+        Navigation.NavigateTo("/login", true);
+    }
+
+    private bool IsLoginPage()
+    {
+        var path = new Uri(Navigation.Uri).AbsolutePath.ToLowerInvariant();
+        return path == "/" || path == "/login" || path == "/register";
+    }
+
+    public void Dispose()
+    {
+        UserSession.OnChange -= OnUserSessionChanged;
+    }
+}

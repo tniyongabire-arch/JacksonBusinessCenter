@@ -1,0 +1,116 @@
+﻿@page "/gestion-utilisateurs"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@inject AppDbContext DbContext
+@inject ISnackbar Snackbar
+
+<div class="container-fluid py-4" style="background-color: #f8fafc; min-height: 90vh;">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="font-weight-bold text-dark mb-1">Gucunga Abakoresha (Users Management)</h3>
+            <p class="text-muted mb-0" style="font-size: 14px;">Genzura abakoresha, uhagarike cyangwa wongere ubahe uburenganzira bwo kwinjira.</p>
+        </div>
+        <div class="badge bg-primary p-2 rounded-pill px-3" style="font-size: 14px; background-color: #2575fc !important; color: white;">
+            Igiteranyo: @utilisateurs.Count() Abakoresha
+        </div>
+    </div>
+
+    <!-- Table ya Abakoresha -->
+    <MudCard Elevation="2" Class="rounded-xl p-4 bg-white">
+        <MudTable T="Utilisateur" Items="@utilisateurs" Dense="true" Hover="true" Filter="new Func<Utilisateur, bool>(SearchFunc)" @bind-SelectedItem="selectedUser">
+            <ToolBarContent>
+                <MudText Typo="Typo.h6" Class="font-weight-bold">Urutonde rw'Abakoresha</MudText>
+                <MudSpacer />
+                <MudTextField T="string" @bind-Value="searchString" Placeholder="Shakisha umukoresha..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0" Immediate="true"></MudTextField>
+            </ToolBarContent>
+            <HeaderContent>
+                <MudTh>Amazina (Full Name)</MudTh>
+                <MudTh>Nom d'utilisateur</MudTh>
+                <MudTh>Urwego (Role)</MudTh>
+                <MudTh>Status (Imiterere)</MudTh>
+                <MudTh Style="text-align: right;">Ibikorwa (Actions)</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="FullName">@context.FullName</MudTd>
+                <MudTd DataLabel="Username">@context.Username</MudTd>
+                <MudTd DataLabel="Role">
+                    <span class="badge @(context.Role == "Admin" ? "bg-danger" : "bg-secondary")" style="font-size: 12px; padding: 5px 10px;">
+                        @context.Role
+                    </span>
+                </MudTd>
+                <MudTd DataLabel="Status">
+                    @if (context.IsActive)
+                    {
+                        <span class="badge bg-success px-2 py-1" style="font-size: 12px; background-color: #10b981 !important; color: white;">Akora (Active)</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger px-2 py-1" style="font-size: 12px; background-color: #ef4444 !important; color: white;">Yahagaritswe (Inactive)</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Actions" Style="text-align: right;">
+                    <!-- Gucunga Activate/Deactivate -->
+                    @if (context.IsActive)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Class="me-2" OnClick="() => ToggleStatus(context)">
+                            Deactivate
+                        </MudButton>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Success" Size="Size.Small" Class="me-2" OnClick="() => ToggleStatus(context)">
+                            Activate
+                        </MudButton>
+                    }
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager RowsPerPageString="Imirongo ku rupapuro:" />
+            </PagerContent>
+        </MudTable>
+    </MudCard>
+</div>
+
+@code {
+    private List<Utilisateur> utilisateurs = new();
+    private Utilisateur selectedUser = new();
+    private string searchString = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsers();
+    }
+
+    private async Task LoadUsers()
+    {
+        utilisateurs = await DbContext.Utilisateurs.ToListAsync();
+    }
+
+    // Gushakisha muri Table
+    private bool SearchFunc(Utilisateur user)
+    {
+        if (string.IsNullOrWhiteSpace(searchString))
+            return true;
+        if (user.FullName != null && user.FullName.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (user.Username != null && user.Username.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+            return true;
+        return false;
+    }
+
+    // Guhindura Status (Active / Deactive)
+    private async Task ToggleStatus(Utilisateur user)
+    {
+        user.IsActive = !user.IsActive;
+        DbContext.Utilisateurs.Update(user);
+        await DbContext.SaveChangesAsync();
+
+        string statusText = user.IsActive ? "yashyizwe mu bakora (Activated)" : "yahagaritswe (Deactivated)";
+        Snackbar.Add($"Umukoresha {user.Username} {statusText}.", user.IsActive ? Severity.Success : Severity.Warning);
+        await LoadUsers();
+    }
+}

@@ -1,0 +1,222 @@
+@page "/paiement-dettes"
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<div style="min-height:100vh;background:linear-gradient(135deg,#f0fdf4,#dcfce7,#bbf7d0);padding:20px;font-family:Segoe UI,system-ui,sans-serif">
+<div style="max-width:1100px;margin:0 auto">
+<div style="background:linear-gradient(135deg,#14532d,#16a34a);color:#fff;padding:18px 22px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+<div><h2 style="margin:0">💰 PAIEMENT - Kuriha Amadeni</h2><small>Client batwaye amadeni - barariha hano</small></div>
+<button @onclick='()=>Nav.NavigateTo("/vente")' style="background:#fff;color:#14532d;border:none;padding:8px 16px;border-radius:20px;font-weight:800;cursor:pointer">⬅ Retour Vente</button>
+</div>
+@if (!string.IsNullOrEmpty(msg))
+{ <div style="background:@(isOk?"#dcfce7":"#fee2e2");border:1.5px solid @(isOk?"#22c55e":"#ef4444");padding:10px 14px;border-radius:10px;margin-top:14px;font-weight:700;color:#14532d">@msg</div> }
+<div style="background:linear-gradient(135deg,#fef2f2,#fee2e2);border:2px solid #ef4444;border-radius:12px;padding:12px 16px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+        <small style="font-weight:800;color:#991b1b;">💰 TOTAL GÉNÉRAL Y'AMADENI YOSE — Clients bose hamwe</small>
+        <div style="font-size:24px;font-weight:900;color:#dc2626;">@totalGeneralDettes.ToString("N0") BIF</div>
+    </div>
+    <div style="text-align:right;">
+        <small style="color:#64748b;">Clients bafise ideni</small>
+        <div style="font-size:18px;font-weight:800;color:#14532d;">@clientsDettes.Count client(s)</div>
+        <small style="color:#64748b;">Factures impayées: @clientsDettes.Sum(c => c.NbFactures)</small>
+    </div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1.2fr;gap:16px;margin-top:16px">
+<div style="background:#fff;border-radius:14px;overflow:hidden;border:1.5px solid #86efac">
+<div style="background:linear-gradient(135deg,#dcfce7,#bbf7d0);padding:12px 16px;font-weight:800;color:#14532d">👥 Clients bafise Amadeni (@clientsDettes.Count)</div>
+<div style="padding:14px">
+<input @bind="rechercheClient" @bind:event="oninput" placeholder="🔍 Shakisha client..." style="width:100%;height:40px;border:1.5px solid #86efac;border-radius:8px;padding:0 10px" />
+<div style="max-height:420px;overflow-y:auto;margin-top:10px">
+@foreach (var c in clientsFiltres)
+{ var sel = clientSelectionne?.ClientId == c.ClientId;
+<div @onclick="()=>SelectionnerClient(c)" style="padding:10px 12px;border-radius:10px;cursor:pointer;margin-bottom:8px;background:@(sel?"#dcfce7":"#f0fdf4");border:1.5px solid @(sel?"#16a34a":"#bbf7d0")">
+<div style="display:flex;justify-content:space-between"><b>@c.ClientNom</b><b style="color:#dc2626">@c.ResteTotal.ToString("N0") BIF</b></div>
+<small style="color:#64748b">@c.NbFactures facture(s) - Dette totale: @c.TotalDettes.ToString("N0")</small>
+</div> }
+@if (!clientsFiltres.Any()) { <p style="text-align:center;color:#64748b">Nta client afise ideni 😊</p> }
+</div></div></div>
+<div style="background:#fff;border-radius:14px;overflow:hidden;border:1.5px solid #86efac">
+<div style="background:linear-gradient(135deg,#dcfce7,#bbf7d0);padding:12px 16px;font-weight:800;color:#14532d">🧾 Amadeni ya @(clientSelectionne?.ClientNom ?? "...")</div>
+<div style="padding:14px">
+@if (clientSelectionne == null) { <p style="color:#64748b;text-align:center">Hitamo client ibumoso kugira ubone amadeni yiwe.</p> }
+else {
+<div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:10px;padding:12px;display:flex;justify-content:space-between">
+<div><small>IDENI RYA KERA:</small><div style="font-size:22px;font-weight:900;color:#dc2626">@clientSelectionne.ClientNom - @clientSelectionne.ResteTotal.ToString("N0") BIF</div></div>
+<div style="text-align:right"><small>Factures impayées</small><div style="font-size:18px;font-weight:800">@facturesClient.Count</div></div>
+</div>
+<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:10px;margin-top:10px;font-size:13px;color:#14532d"><b>✅ Amahera hano ava ku ma Facture gusa.</b> Ayabaye saisie manuellement (DetteClients / MANUEL) NTABARWA - pour éviter les erreurs de calcul.</div>
+<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:10px;margin-top:10px;font-size:13px">
+<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+<div><small>💰 AMAHERA YOSE YANSHOREYE (Factures zose)</small><div style="font-size:18px;font-weight:900">@totalFacturesClient.ToString("N0") BIF</div></div>
+<div><small>✅ YAMAZE KWISHYURA</small><div style="font-size:18px;font-weight:900;color:#16a34a">@totalPayeClient.ToString("N0") BIF</div></div>
+<div><small>📈 INYUNGU - Factures ZISHIZWE GUSA</small><div style="font-size:18px;font-weight:900;color:#7c3aed">@profitClient.ToString("N0") BIF</div><small style="color:#64748b">(PrixVente - PrixAchat) x Qty kuri facture ZISHIZWE gusa</small></div>
+</div></div>
+<div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:12px;padding:14px;margin-top:12px">
+<h4 style="margin:0 0 8px;color:#92400e">💵 KURIHA EN TOTALITÉ - Factures zose hamwe</h4>
+<p style="margin:0 0 8px;font-size:13px">Andika amahera yarihiye <b>ku factures zose</b> - azoca ava ku factures za kera cane gushika ku nshya. Hasigara <b>ayasigaye kurihwa gusa</b>.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+<div><label style="font-size:11px;font-weight:700">MONTANT PAYÉ EN TOTALITÉ</label><input type="number" @bind="montantGlobalPaye" min="0" max="@clientSelectionne.ResteTotal" placeholder="Ex: 100000" style="width:220px;height:40px;border:1.5px solid #f59e0b;border-radius:8px;padding:0 10px;font-weight:800" /></div>
+<div><label style="font-size:11px;font-weight:700">MODE</label><select @bind="modePaiement" style="height:40px;border:1.5px solid #86efac;border-radius:8px;padding:0 10px"><option>CASH</option><option>MOBILE MONEY</option><option>BANQUE</option><option>BIJE</option><option>BANCOBU</option><option>COOPEC</option><option>Autres</option></select></div>
+@if (modePaiement == "Autres") { <div><label style="font-size:11px;font-weight:700">✏ ANDIKA UBUNDI BURYO</label><input @bind="modeAutre" placeholder="Ex: Lumicash, Ecocash, ..." style="height:40px;border:1.5px solid #f59e0b;border-radius:8px;padding:0 10px" /></div> }
+@if (modePaiement != "CASH") { <div><label style="font-size:11px;font-weight:700">🧾 NUMERO YA BORDEREAU</label><input @bind="numeroBordereau" placeholder="Ex: BR-123456" style="height:40px;border:1.5px solid #f59e0b;border-radius:8px;padding:0 10px;font-weight:700" /></div> }
+<div><label style="font-size:11px;font-weight:700">📅 DATE / HEURE PAIEMENT</label><input type="datetime-local" @bind="datePaiement" style="height:40px;border:1.5px solid #f59e0b;border-radius:8px;padding:0 10px;font-weight:700" /></div>
+<button @onclick="PayerToutGlobal" style="background:#f59e0b;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer">Payer Tout (@clientSelectionne.ResteTotal.ToString("N0"))</button>
+<button @onclick="EnregistrerPaiementGlobal" disabled="@(montantGlobalPaye<=0)" style="background:#16a34a;color:#fff;border:none;padding:8px 18px;border-radius:8px;font-weight:800;cursor:pointer">✅ Enregistrer - Avako</button>
+</div>
+@if (montantGlobalPaye > 0) { <div style="margin-top:8px;font-size:13px">Hasigara kurihwa nyuma y'iyi paiement: <b style="color:#dc2626">@Math.Max(0, clientSelectionne.ResteTotal - montantGlobalPaye).ToString("N0") BIF</b></div> }
+</div>
+<table style="width:100%;border-collapse:collapse;margin-top:12px">
+<thead><tr style="background:#f0fdf4"><th style="padding:8px;text-align:left">Facture</th><th style="padding:8px;text-align:right">Montant Dette</th><th style="padding:8px"></th></tr></thead>
+<tbody>
+@foreach (var f in facturesClient)
+{ <tr style="border-bottom:1px solid #f1f5f9"><td style="padding:8px"><b>@f.NumeroFacture</b></td><td style="padding:8px;text-align:right;font-weight:800;color:#dc2626">@f.TotalMontant.ToString("N0")</td><td style="padding:8px"><button @onclick="()=>ChoisirFacture(f)" style="background:#16a34a;color:#fff;border:none;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:700">Payer →</button></td></tr> }
+</tbody></table>
+@if (factureChoisie != null)
+{ <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:14px;margin-top:14px">
+<h4 style="margin:0 0 10px;color:#14532d">💵 Kuriha - @factureChoisie.NumeroFacture</h4>
+<p style="margin:0 0 8px">Montant y'ideni: <b style="color:#dc2626">@factureChoisie.TotalMontant.ToString("N0") BIF</b> &nbsp;|&nbsp; Mode: <select @bind="modePaiement" style="height:36px;border:1.5px solid #86efac;border-radius:8px;padding:0 8px"><option>CASH</option><option>MOBILE MONEY</option><option>BANQUE</option><option>BIJE</option><option>BANCOBU</option><option>COOPEC</option><option>Autres</option></select> &nbsp;|&nbsp; 📅 Date: <input type="datetime-local" @bind="datePaiement" style="height:36px;border:1.5px solid #86efac;border-radius:8px;padding:0 8px;font-weight:700" /></p>
+@if (modePaiement == "Autres") { <p style="margin:0 0 8px">✏ Andika ubundi buryo: <input @bind="modeAutre" placeholder="Ex: Lumicash, Ecocash, ..." style="height:36px;border:1.5px solid #f59e0b;border-radius:8px;padding:0 8px" /></p> }
+@if (modePaiement != "CASH") { <p style="margin:0 0 8px">🧾 Numero ya bordereau: <input @bind="numeroBordereau" placeholder="Ex: BR-123456" style="height:36px;border:1.5px solid #f59e0b;border-radius:8px;padding:0 8px;font-weight:700" /></p> }
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button @onclick="EnregistrerPaiement" style="background:#16a34a;color:#fff;border:none;padding:8px 18px;border-radius:8px;font-weight:800;cursor:pointer">✅ Kuriha Vyose - Marquer Payé</button>
+<button @onclick="()=>factureChoisie=null" style="background:#e2e8f0;border:none;padding:8px 14px;border-radius:8px;cursor:pointer">Annuler</button>
+</div>
+<small style="color:#64748b">Facture ihinduka CASH (EstDette = false) - isohoka muri liste y'amadeni.</small>
+</div> }
+}
+</div></div></div>
+</div></div>
+@code {
+    [Inject] NavigationManager Nav { get; set; } = default!;
+    private string rechercheClient = "";
+    private string msg = "";
+    private bool isOk = true;
+    private List<DetteClientVM> clientsDettes = new();
+    private decimal totalGeneralDettes => clientsDettes.Sum(c => c.ResteTotal);
+    private DetteClientVM? clientSelectionne;
+    private List<Facture> facturesClient = new();
+    private Facture? factureChoisie;
+    private string modePaiement = "CASH";
+    private string modeAutre = "";
+    private string numeroBordereau = "";
+    private string ModePaiementFinal => modePaiement == "Autres" ? (string.IsNullOrWhiteSpace(modeAutre) ? "Autres" : modeAutre.Trim()) : modePaiement;
+    private decimal montantGlobalPaye = 0;
+    private DateTime datePaiement = DateTime.Now;
+    private decimal totalFacturesClient = 0;
+    private decimal totalPayeClient = 0;
+    private decimal profitClient = 0;
+    private List<DetteClientVM> clientsFiltres => string.IsNullOrWhiteSpace(rechercheClient) ? clientsDettes : clientsDettes.Where(c => c.ClientNom.Contains(rechercheClient, StringComparison.OrdinalIgnoreCase)).ToList();
+    protected override async Task OnInitializedAsync() => await ChargerDettes();
+    private async Task ChargerDettes()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var factures = await db.Factures.Where(f => f.EstDette && !string.IsNullOrEmpty(f.NumeroFacture) && !f.NumeroFacture.StartsWith("MANUEL") && !f.NumeroFacture.StartsWith("DETTE") && !f.NumeroFacture.StartsWith("SAISIE")).Include(f => f.Client).ToListAsync();
+        clientsDettes = factures.GroupBy(f => f.ClientId).Select(g => new DetteClientVM
+        {
+            ClientId = g.Key,
+            ClientNom = g.First().Client != null ? g.First().Client.Name : "Client #" + g.Key,
+            NbFactures = g.Count(),
+            TotalDettes = g.Sum(x => x.TotalMontant),
+            ResteTotal = g.Sum(x => GetResteDette(x))
+        }).OrderByDescending(c => c.ResteTotal).ToList();
+    }
+    private async Task SelectionnerClient(DetteClientVM c)
+    {
+        clientSelectionne = c; factureChoisie = null;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        facturesClient = await db.Factures.Where(f => f.ClientId == c.ClientId && f.EstDette && !string.IsNullOrEmpty(f.NumeroFacture) && !f.NumeroFacture.StartsWith("MANUEL") && !f.NumeroFacture.StartsWith("DETTE") && !f.NumeroFacture.StartsWith("SAISIE")).OrderBy(f => f.Id).ToListAsync();
+        await ChargerResumeClient(c.ClientId);
+    }
+    private void ChoisirFacture(Facture f) { factureChoisie = f; }
+    private async Task EnregistrerPaiement()
+    {
+        if (factureChoisie == null) return;
+        if (modePaiement == "Autres" && string.IsNullOrWhiteSpace(modeAutre)) { msg = "❌ Andika ubundi buryo bwo kwishura"; isOk = false; return; }
+        if (modePaiement != "CASH" && string.IsNullOrWhiteSpace(numeroBordereau)) { msg = "❌ Andika numero ya bordereau"; isOk = false; return; }
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var factureDb = await db.Factures.FirstOrDefaultAsync(f => f.Id == factureChoisie.Id);
+        if (factureDb == null) { msg = "❌ Facture ntibonetse"; isOk = false; return; }
+        var payeAvant = GetPayeFacture(factureDb);
+        var nouveauPaye = payeAvant + factureDb.TotalMontant;
+        var mode = ModePaiementFinal;
+        factureDb.QrCodeData = $"{mode}|Paye:{nouveauPaye}|Dette:0|Date:{datePaiement:yyyy-MM-dd HH:mm}|Bordereau:{numeroBordereau}";
+        factureDb.EstDette = false;
+        await db.SaveChangesAsync();
+        msg = $"✅ Paiement {factureDb.TotalMontant:N0} BIF yinjijwe kuri {factureDb.NumeroFacture} ({ModePaiementFinal}{(modePaiement != "CASH" ? $" - Bordereau: {numeroBordereau}" : "")}) - {datePaiement:dd/MM/yyyy HH:mm} - Facture yishizwe.";
+        isOk = true; factureChoisie = null; modeAutre = ""; numeroBordereau = "";
+        await ChargerDettes();
+        if (clientSelectionne != null) await SelectionnerClient(clientSelectionne);
+    }
+    private async Task ChargerResumeClient(int clientId)
+    {
+        montantGlobalPaye = 0; totalFacturesClient = 0; totalPayeClient = 0; profitClient = 0;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var toutes = await db.Factures.Where(f => f.ClientId == clientId && !string.IsNullOrEmpty(f.NumeroFacture) && !f.NumeroFacture.StartsWith("MANUEL") && !f.NumeroFacture.StartsWith("DETTE") && !f.NumeroFacture.StartsWith("SAISIE")).Include(f => f.FactureItems).ToListAsync();
+        totalFacturesClient = toutes.Sum(f => f.TotalMontant);
+        totalPayeClient = toutes.Sum(f => GetPayeFacture(f));
+        var facturesPayees = toutes.Where(f => !f.EstDette || GetResteDette(f) <= 0).ToList();
+        var stockIds = facturesPayees.SelectMany(f => f.FactureItems.Select(fi => fi.AgenceStockId)).Distinct().ToList();
+        var stocks = await db.AgenceStocks.Where(s => stockIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.PurchasePrice);
+        foreach (var f in facturesPayees) foreach (var fi in f.FactureItems)
+        {
+            stocks.TryGetValue(fi.AgenceStockId, out var achat);
+            profitClient += (fi.PrixDeVente - achat) * fi.Quantite;
+        }
+    }
+    private void PayerToutGlobal() { if (clientSelectionne != null) montantGlobalPaye = clientSelectionne.ResteTotal; }
+    private async Task EnregistrerPaiementGlobal()
+    {
+        if (clientSelectionne == null || montantGlobalPaye <= 0) return;
+        if (modePaiement == "Autres" && string.IsNullOrWhiteSpace(modeAutre)) { msg = "❌ Andika ubundi buryo bwo kwishura"; isOk = false; return; }
+        if (modePaiement != "CASH" && string.IsNullOrWhiteSpace(numeroBordereau)) { msg = "❌ Andika numero ya bordereau"; isOk = false; return; }
+        if (montantGlobalPaye > clientSelectionne.ResteTotal) { msg = $"❌ Montant ntiyobora kurenga reste {clientSelectionne.ResteTotal:N0} BIF"; isOk = false; return; }
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var factures = await db.Factures.Where(f => f.ClientId == clientSelectionne.ClientId && f.EstDette && !string.IsNullOrEmpty(f.NumeroFacture) && !f.NumeroFacture.StartsWith("MANUEL") && !f.NumeroFacture.StartsWith("DETTE") && !f.NumeroFacture.StartsWith("SAISIE")).OrderBy(f => f.Id).ToListAsync();
+        decimal resteAPayer = montantGlobalPaye;
+        foreach (var f in factures)
+        {
+            if (resteAPayer <= 0) break;
+            decimal resteFacture = GetResteDette(f);
+            if (resteFacture <= 0) continue;
+            decimal payeIci = Math.Min(resteFacture, resteAPayer);
+            decimal payeAvant = GetPayeFacture(f);
+            decimal nouveauPaye = payeAvant + payeIci;
+            decimal nouveauReste = resteFacture - payeIci;
+            f.QrCodeData = $"{ModePaiementFinal}|Paye:{nouveauPaye}|Dette:{nouveauReste}|Date:{datePaiement:yyyy-MM-dd HH:mm}|Bordereau:{numeroBordereau}";
+            if (nouveauReste <= 0) f.EstDette = false;
+            resteAPayer -= payeIci;
+        }
+        await db.SaveChangesAsync();
+        msg = $"✅ Paiement global {montantGlobalPaye:N0} BIF yinjijwe ({ModePaiementFinal}{(modePaiement != "CASH" ? $" - Bordereau: {numeroBordereau}" : "")}) - {datePaiement:dd/MM/yyyy HH:mm} - Hasigaye kurihwa: {(clientSelectionne.ResteTotal - montantGlobalPaye):N0} BIF";
+        isOk = true; montantGlobalPaye = 0; modeAutre = ""; numeroBordereau = "";
+        await ChargerDettes();
+        if (clientSelectionne != null) await SelectionnerClient(clientSelectionne);
+    }
+    private decimal GetResteDette(Facture f)
+    {
+        decimal reste = f.TotalMontant;
+        if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Dette:"))
+        {
+            try { var part = f.QrCodeData.Split("Dette:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal d)) reste = d; } catch { }
+        }
+        return reste;
+    }
+    private decimal GetPayeFacture(Facture f)
+    {
+        decimal paye = 0;
+        if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Paye:"))
+        {
+            try { var part = f.QrCodeData.Split("Paye:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal p)) paye = p; } catch { }
+        }
+        if (paye == 0 && !string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.StartsWith("SYNC:")) paye = f.TotalMontant - GetResteDette(f);
+        return paye;
+    }
+    private class DetteClientVM
+    {
+        public int ClientId { get; set; }
+        public string ClientNom { get; set; } = "";
+        public int NbFactures { get; set; }
+        public decimal TotalDettes { get; set; }
+        public decimal ResteTotal { get; set; }
+    }
+}

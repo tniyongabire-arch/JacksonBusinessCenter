@@ -1,0 +1,244 @@
+﻿@page "/fournisseurs"
+@rendermode InteractiveServer
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject IJSRuntime JS
+
+<PageTitle>Abatanga Ibicuruzwa</PageTitle>
+
+<!-- Agace kose k'inyuma -->
+<div style="background-color: #f4f6f9; min-height: 85vh; padding: 20px;" class="rounded-xl">
+
+    <!-- Umutwe w'urupapuro -->
+    <div class="d-flex align-center mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.LocalShipping" Style="color: #4f46e5;" Size="Size.Large" Class="mr-3" />
+        <MudText Typo="Typo.h5" Style="font-weight: 700; color: #1e293b;">Gucunga Abatanga Ibicuruzwa (Fournisseurs)</MudText>
+    </div>
+
+    <MudGrid Spacing="3">
+        <!-- Form yo kwandika cyangwa guhindura Fournisseur -->
+        <MudItem xs="12" md="4">
+            <MudCard Elevation="1" Class="rounded-xl p-3" Style="background-color: #ffffff; border: 1px solid #e2e8f0;">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6" Style="font-weight: 600; color: #334155;">
+                            @(isEditing ? "🔄 Modification du fournisseur" : "Informations du fournisseur")
+                        </MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <EditForm Model="@currentFournisseur" OnValidSubmit="SaveFournisseur">
+                        <DataAnnotationsValidator />
+
+                        <MudTextField T="string"
+                                      Label="Izina rya Fournisseur *"
+                                      @bind-Value="currentFournisseur.Name"
+                                      Required="true"
+                                      RequiredError="Izina rirakenewe!"
+                                      Variant="Variant.Outlined"
+                                      Class="mb-3"
+                                      Margin="Margin.Dense" />
+
+                        <MudTextField T="string"
+                                      Label="Telefone *"
+                                      @bind-Value="currentFournisseur.Phone"
+                                      Required="true"
+                                      RequiredError="Telefone irakenewe!"
+                                      Variant="Variant.Outlined"
+                                      Class="mb-3"
+                                      Margin="Margin.Dense" />
+
+                        <MudTextField T="string"
+                                      Label="Email *"
+                                      @bind-Value="currentFournisseur.Email"
+                                      Required="true"
+                                      RequiredError="Email irakenewe!"
+                                      Variant="Variant.Outlined"
+                                      Class="mb-3"
+                                      Margin="Margin.Dense" />
+
+                        <MudTextField T="string"
+                                      Label="NIF *"
+                                      @bind-Value="currentFournisseur.Nif"
+                                      Required="true"
+                                      RequiredError="NIF irakenewe!"
+                                      Variant="Variant.Outlined"
+                                      Class="mb-3"
+                                      Margin="Margin.Dense" />
+
+                        <MudTextField T="string"
+                                      Label="Aderesi (Address) *"
+                                      @bind-Value="currentFournisseur.Address"
+                                      Required="true"
+                                      RequiredError="Aderesi irakenewe!"
+                                      Variant="Variant.Outlined"
+                                      Class="mb-4"
+                                      Margin="Margin.Dense" />
+
+                        <div class="d-flex gap-2">
+                            <MudButton ButtonType="ButtonType.Submit"
+                                       Variant="Variant.Filled"
+                                       Style="background-color: #4f46e5; color: white; text-transform: none; font-weight: 600;"
+                                       FullWidth="true"
+                                       StartIcon="@Icons.Material.Filled.Save">
+                                @(isEditing ? "VUGURURA" : "ENREGISTRER")
+                            </MudButton>
+
+                            @if (isEditing)
+                            {
+                                <MudButton Variant="Variant.Outlined"
+                                           Style="color: #e11d48; border-color: #e11d48; text-transform: none; font-weight: 600;"
+                                           OnClick="CancelEdit">
+                                    ANNULER
+                                </MudButton>
+                            }
+                        </div>
+                    </EditForm>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Urutonde rw'Abafournisseurs -->
+        <MudItem xs="12" md="8">
+            <MudCard Elevation="1" Class="rounded-xl p-3" Style="background-color: #ffffff; border: 1px solid #e2e8f0;">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <div class="d-flex justify-space-between align-center w-100">
+                            <MudText Typo="Typo.h6" Style="font-weight: 600; color: #334155;">📋 Liste des Fournisseurs</MudText>
+                            <MudText Typo="Typo.body2" Style="color: #64748b; font-weight: 500;">Nombre de fournisseurs : @fournisseursList.Count</MudText>
+                        </div>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudTable T="Fournisseur" Items="fournisseursList" Hover="true" Striped="false" Dense="true">
+                        <HeaderContent>
+                            <MudTh Style="background-color: #4f46e5; color: white; font-weight: 600;">Izina</MudTh>
+                            <MudTh Style="background-color: #4f46e5; color: white; font-weight: 600;">Telefone</MudTh>
+                            <MudTh Style="background-color: #4f46e5; color: white; font-weight: 600;">Email</MudTh>
+                            <MudTh Style="background-color: #4f46e5; color: white; font-weight: 600;">NIF</MudTh>
+                            <MudTh Style="background-color: #4f46e5; color: white; font-weight: 600;">Aderesi</MudTh>
+                            <MudTh Style="background-color: #4f46e5; color: white; font-weight: 600; text-align:right">Ibikorwa</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="Izina"><b>@context.Name</b></MudTd>
+                            <MudTd DataLabel="Telefone">@context.Phone</MudTd>
+                            <MudTd DataLabel="Email">@context.Email</MudTd>
+                            <MudTd DataLabel="NIF">@context.Nif</MudTd>
+                            <MudTd DataLabel="Aderesi">@context.Address</MudTd>
+                            <MudTd DataLabel="Ibikorwa" Style="text-align:right">
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small" OnClick="(() => EditFournisseur(context))" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="(() => DeleteFournisseur(context.Id, context.Name))" />
+                            </MudTd>
+                        </RowTemplate>
+                        <PagerContent>
+                            <MudTablePager PageSizeOptions="new int[] { 5, 10, 25 }" />
+                        </PagerContent>
+                    </MudTable>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+</div>
+
+@code {
+    private Fournisseur currentFournisseur = new();
+    private List<Fournisseur> fournisseursList = new();
+    private bool isEditing = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            using var context = DbFactory.CreateDbContext();
+            fournisseursList = await context.Fournisseurs.OrderByDescending(f => f.Id).ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Erreur de chargement : {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task SaveFournisseur()
+    {
+        try
+        {
+            using var context = DbFactory.CreateDbContext();
+
+            if (isEditing)
+            {
+                context.Fournisseurs.Update(currentFournisseur);
+                await context.SaveChangesAsync();
+                Snackbar.Add("✅ Modification réussie : Les informations du fournisseur ont été mises à jour !", Severity.Success);
+                isEditing = false;
+            }
+            else
+            {
+                currentFournisseur.CreatedAt = DateTime.Now;
+                context.Fournisseurs.Add(currentFournisseur);
+                await context.SaveChangesAsync();
+                Snackbar.Add("✅ Enregistrement réussi : Le fournisseur a été enregistré avec succès !", Severity.Success);
+            }
+
+            currentFournisseur = new();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"❌ Erreur lors de l'enregistrement : {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void EditFournisseur(Fournisseur fournisseur)
+    {
+        currentFournisseur = new Fournisseur
+        {
+            Id = fournisseur.Id,
+            Name = fournisseur.Name,
+            Phone = fournisseur.Phone,
+            Email = fournisseur.Email,
+            Nif = fournisseur.Nif,
+            Address = fournisseur.Address,
+            CreatedAt = fournisseur.CreatedAt
+        };
+        isEditing = true;
+        Snackbar.Add("✏️ Mode modification activé pour ce fournisseur.", Severity.Info);
+    }
+
+    private void CancelEdit()
+    {
+        currentFournisseur = new();
+        isEditing = false;
+        Snackbar.Add("ℹ️ Opération annulée.", Severity.Normal);
+    }
+
+    private async Task DeleteFournisseur(int id, string name)
+    {
+        bool confirmed = await JS.InvokeAsync<bool>("confirm", $"Voulez-vous vraiment supprimer le fournisseur '{name}' ? Cette action est irréversible.");
+
+        if (confirmed)
+        {
+            try
+            {
+                using var context = DbFactory.CreateDbContext();
+                var f = await context.Fournisseurs.FindAsync(id);
+                if (f != null)
+                {
+                    context.Fournisseurs.Remove(f);
+                    await context.SaveChangesAsync();
+                    Snackbar.Add("🗑️ Suppression réussie : Le fournisseur a été supprimé de la base de données.", Severity.Info);
+                    await LoadData();
+                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"❌ Erreur lors de la suppression : {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}

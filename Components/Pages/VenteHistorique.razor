@@ -1,0 +1,220 @@
+﻿@page "/vente-historique"
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Data
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Services
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+@inject IJSRuntime JSRuntime
+@inject UserSessionService UserSession
+
+<PageTitle>Amateka y'Agurishwa (Vente Historique)</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">Amateka ya Factures zose zamaze gusohoka</MudText>
+
+<MudGrid Class="mb-4">
+    <MudItem xs="12" md="4">
+        <MudTextField @bind-Value="searchString" Placeholder="Shakisha kuri Numéro cyangwa Client..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Immediate="true" Variant="Variant.Outlined" />
+    </MudItem>
+    <MudItem xs="12" md="4">
+        <MudDateRangePicker @bind-DateRange="_dateRange" Label="Hitamo Igihe (Kuva - Kugeza)" Variant="Variant.Outlined" />
+    </MudItem>
+    <MudItem xs="12" md="4" Class="d-flex align-center">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FilterData" Class="mr-2" Style="height: 56px;">Yungurura</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ResetFilter" Style="height: 56px;">Reset</MudButton>
+    </MudItem>
+</MudGrid>
+
+<MudTable Items="@filteredFactures" Dense="true" Hover="true" Bordered="true" Striped="true" Loading="@isLoading" RowClick="OnRowClick" T="Facture" Style="cursor: pointer;">
+    <HeaderContent>
+        <MudTh>Numéro Facture</MudTh>
+        <MudTh>Itariki</MudTh>
+        <MudTh>Agence</MudTh>
+        <MudTh>Umukiriya (Client)</MudTh>
+        <MudTh>Uwakoze Facture</MudTh> <!-- Inkingi nshya yongeweho -->
+        <MudTh>Amafaranga Yose</MudTh>
+        <MudTh>Ubwoko / Statut</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Numéro">@context.NumeroFacture</MudTd>
+        <MudTd DataLabel="Itariki">@context.DateFacture.ToString("dd/MM/yyyy HH:mm")</MudTd>
+        <MudTd DataLabel="Agence">@(agences.FirstOrDefault(a => a.Id == context.AgenceId)?.Name ?? $"Agence #{context.AgenceId}")</MudTd>
+        <MudTd DataLabel="Client">@context.Client?.Name</MudTd>
+        <MudTd DataLabel="Uwakoze Facture">
+            <MudChip T="string" Color="Color.Info" Size="Size.Small">@context.CreatedBy</MudChip>
+        </MudTd>
+        <MudTd DataLabel="Total">@context.TotalMontant.ToString("N0") BIF</MudTd>
+        <MudTd DataLabel="Ubwoko">
+            @if (context.EstDette)
+            {
+                <MudChip T="string" Color="Color.Error" Size="Size.Small">Dette</MudChip>
+            }
+            else
+            {
+                <MudChip T="string" Color="Color.Success" Size="Size.Small">Cash</MudChip>
+            }
+        </MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager />
+    </PagerContent>
+</MudTable>
+
+<!-- Modal yo kureba ibiri muri Facture runaka no kuyihagarika -->
+<MudDialog @bind-IsVisible="showDetailsModal" Options="dialogOptions">
+    <TitleContent>
+        <div class="d-flex justify-content-between align-items-center w-100">
+            <MudText Typo="Typo.h6">Bisobanuro kuri Facture: @selectedFacture?.NumeroFacture</MudText>
+        </div>
+    </TitleContent>
+    <DialogContent>
+        @if (selectedFacture != null)
+        {
+            <MudText><b>Umukiriya:</b> @selectedFacture.Client?.Name</MudText>
+            <MudText><b>Agence:</b> @(agences.FirstOrDefault(a => a.Id == selectedFacture.AgenceId)?.Name ?? $"Agence #{selectedFacture.AgenceId}")</MudText>
+            <MudText><b>Itariki:</b> @selectedFacture.DateFacture.ToString("dd/MM/yyyy HH:mm")</MudText>
+            <MudText><b>Uwakoze Facture:</b> @selectedFacture.CreatedBy</MudText> <!-- Byongewe hano nabwo -->
+            <MudText><b>Ubwoko bwo kwishyura:</b> @(selectedFacture.EstDette ? "Dette" : "Cash")</MudText>
+
+            <MudTable Items="@selectedFacture.FactureItems" Dense="true" Class="mt-3">
+                <HeaderContent>
+                    <MudTh>ID y'Igicuruzwa muri Stock</MudTh>
+                    <MudTh>Ingano</MudTh>
+                    <MudTh>Igiciro</MudTh>
+                    <MudTh>Total</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>Stock ID: @context.AgenceStockId</MudTd>
+                    <MudTd>@context.Quantite</MudTd>
+                    <MudTd>@context.PrixDeVente.ToString("N0")</MudTd>
+                    <MudTd>@((context.Quantite * context.PrixDeVente).ToString("N0")) BIF</MudTd>
+                </RowTemplate>
+            </MudTable>
+            <MudText Typo="Typo.subtitle1" Class="mt-3 text-right"><b>Igiteranyo Yose: @selectedFacture.TotalMontant.ToString("N0") BIF</b></MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (selectedFacture != null)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="() => AnnulerFacture(selectedFacture.Id)">Siba / Annuler iyi Facture</MudButton>
+        }
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => showDetailsModal = false">Funga</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<Facture> factures = new();
+    private List<Facture> filteredFactures = new();
+    private List<Agence> agences = new();
+    private bool isLoading = true;
+    private string searchString = "";
+    private DateRange _dateRange = new DateRange(DateTime.Today.AddDays(-30), DateTime.Today);
+
+    private bool showDetailsModal = false;
+    private Facture? selectedFacture;
+    private DialogOptions dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
+    private string currentUserName = "Utilisateur";
+
+    protected override async Task OnInitializedAsync()
+    {
+        currentUserName = !string.IsNullOrEmpty(UserSession.FullName) ? UserSession.FullName : (!string.IsNullOrEmpty(UserSession.Username) ? UserSession.Username : "Utilisateur");
+        await LoadFactures();
+    }
+
+    private async Task LoadFactures()
+    {
+        isLoading = true;
+        using var context = await DbFactory.CreateDbContextAsync();
+        agences = await context.Agences.ToListAsync();
+        factures = await context.Factures
+            .Include(f => f.Client)
+            .Include(f => f.FactureItems)
+            .OrderByDescending(f => f.Id)
+            .ToListAsync();
+
+        FilterData();
+        isLoading = false;
+    }
+
+    private void FilterData()
+    {
+        var query = factures.AsEnumerable();
+
+        if (!string.IsNullOrWhiteSpace(searchString))
+        {
+            query = query.Where(f =>
+                f.NumeroFacture.Contains(searchString, StringComparison.OrdinalIgnoreCase) ||
+                (f.Client != null && f.Client.Name.Contains(searchString, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrEmpty(f.CreatedBy) && f.CreatedBy.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+            );
+        }
+
+        if (_dateRange.Start.HasValue && _dateRange.End.HasValue)
+        {
+            var startDate = _dateRange.Start.Value.Date;
+            var endDate = _dateRange.End.Value.Date.AddDays(1).AddTicks(-1);
+            query = query.Where(f => f.DateFacture >= startDate && f.DateFacture <= endDate);
+        }
+
+        filteredFactures = query.ToList();
+    }
+
+    private void ResetFilter()
+    {
+        searchString = "";
+        _dateRange = new DateRange(DateTime.Today.AddDays(-30), DateTime.Today);
+        FilterData();
+    }
+
+    private void OnRowClick(TableRowClickEventArgs<Facture> args)
+    {
+        selectedFacture = args.Item;
+        showDetailsModal = true;
+    }
+
+    private async Task AnnulerFacture(int factureId)
+    {
+        bool? result = await JSRuntime.InvokeAsync<bool>("confirm", new object[] { "Ese urashaka koko guhagarika no gusiba iyi facture? Stock izagarurwa." });
+        if (result != true) return;
+
+        using var context = await DbFactory.CreateDbContextAsync();
+        using var transaction = await context.Database.BeginTransactionAsync();
+        try
+        {
+            var fac = await context.Factures
+                .Include(f => f.FactureItems)
+                .FirstOrDefaultAsync(f => f.Id == factureId);
+
+            if (fac == null)
+            {
+                Snackbar.Add("Facture ntibonetse!", Severity.Warning);
+                return;
+            }
+
+            foreach (var item in fac.FactureItems)
+            {
+                var stock = await context.AgenceStocks.FindAsync(item.AgenceStockId);
+                if (stock != null)
+                {
+                    stock.Quantity += item.Quantite;
+                    context.AgenceStocks.Update(stock);
+                }
+            }
+
+            context.FactureItems.RemoveRange(fac.FactureItems);
+            context.Factures.Remove(fac);
+
+            await context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            Snackbar.Add("Facture yahagaritswe (isibwe) neza kandi stock yagaruwe!", Severity.Success);
+            showDetailsModal = false;
+            await LoadFactures();
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            Snackbar.Add($"Ikosa mu gusiba facture: {ex.Message}", Severity.Error);
+        }
+    }
+}

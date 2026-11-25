@@ -1,0 +1,203 @@
+﻿@using JacksonBusinessCenter.Services
+@inject UserSessionService UserSession
+@inject NavigationManager Navigation
+@inject UserSessionService Session
+@inject IJSRuntime JS
+@implements IDisposable
+
+@{
+    string effectiveRole = UserSession.GetEffectiveRole() ?? "";
+    string roleLower = effectiveRole.ToLower().Trim();
+    bool isStock = roleLower.Contains("stock");
+    bool isCaissier = roleLower.Contains("caiss");
+    bool isIdeni = roleLower.Contains("vendeur") || roleLower.Contains("ideni") || roleLower.Contains("dette") || roleLower.Contains("credit") || roleLower.Contains("vente");
+    bool isUser = roleLower.Contains("user");
+    string effectiveUser = UserSession.GetEffectiveUsername();
+}
+
+<div class="top-row ps-3 navbar navbar-dark" style="background:#0f1f3f; border-bottom:1px solid rgba(255,255,255,0.1); height:60px;">
+    <div class="container-fluid d-flex align-items-center gap-2 px-2">
+        <div style="background:#fff; border-radius:8px; width:32px; height:32px; display:flex; align-items:center; justify-content:center; font-weight:800; color:#1e2a5a; font-size:12px;">JBC</div>
+        <div style="line-height:1.1;">
+            <div style="font-size:12px; font-weight:800; color:#fff;">JACKSON</div>
+            <div style="font-size:9px; color:rgba(255,255,255,0.7);">BUSINESS CENTER</div>
+        </div>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" style="background: linear-gradient(180deg, #0f1f3f 0%, #162a5e 25%, #1e3478 50%, #2a3cb0 100%); min-height:calc(100vh - 60px); display:flex; flex-direction:column;">
+    <nav class="nav flex-column py-2 px-2" style="gap:2px;">
+        
+        <div style="background:rgba(245,158,11,0.9); color:#000; font-size:9px; padding:6px 8px; border-radius:6px; margin:4px 6px 12px 6px; font-weight:700; line-height:1.3;">
+            USER:@effectiveUser<br/>ROLE:@effectiveRole<br/>isStock=@isStock isCaissier=@isCaissier<br/>isIdeni=@isIdeni
+        </div>
+@if (Session != null && !string.IsNullOrWhiteSpace(Session.Role) && Session.Role.Equals("Admin", StringComparison.OrdinalIgnoreCase))
+{
+    <NavLink class="nav-link" href="dashboard">
+        <span class="bi bi-speedometer2-nav-menu" aria-hidden="true"></span> 📊 Dashboard
+    </NavLink>
+}
+        @if (!isStock && !isCaissier)
+        {
+            <NavLink href="agence-commande" class="nav-item-blue"><i class="bi bi-cart3"></i><span>Agence Commande</span></NavLink>
+            <NavLink href="agence-stock" class="nav-item-blue"><i class="bi bi-box-seam"></i><span>Stock Agences</span></NavLink>
+            <NavLink href="clients" class="nav-item-blue"><i class="bi bi-people"></i><span>Abakiliya</span></NavLink>
+        }
+        
+        @if (!isStock)
+        {
+            <NavLink href="vente" class="nav-item-blue"><i class="bi bi-receipt"></i><span>Igurisha / Facture</span></NavLink>
+        }
+@* ===== DEPENSES - SIMPLE - 0 ERREUR ===== *@
+<div class="nav-item px-3">
+    <NavLink class="nav-link" href="depenses" style="display:flex; align-items:center; gap:12px; padding:12px 16px; border-radius:12px; margin:4px 0; background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%); border:1.5px solid #fca5a5; transition:all 0.3s;">
+        <span style="display:flex; align-items:center; justify-content:center; width:36px; height:36px; background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); border-radius:10px; color:white; font-size:18px; box-shadow:0 2px 8px rgba(220,38,38,0.3);">
+            <i class="bi bi-cash-stack"></i>
+        </span>
+        <div style="display:flex; flex-direction:column; line-height:1.2;">
+            <span style="font-weight:700; font-size:14px; color:#991b1b;">Dépenses</span>
+            <small style="font-size:10px; color:#dc2626; font-weight:600;">Loyer & Charges</small>
+        </div>
+    </NavLink>
+</div>
+        @if (!isCaissier && !isIdeni && !isUser)
+        {
+           <NavLink href="entrepot" class="nav-item-blue"><i class="bi bi-building-gear"></i><span>Stock Entrepot</span></NavLink>
+        }
+
+        @if (!isStock && !isCaissier && !isIdeni && !isUser)
+        {
+            <NavLink href="register" class="nav-item-blue"><i class="bi bi-person-plus"></i><span>Funguza Compte</span></NavLink>
+            <NavLink href="gestion-utilisateurs" class="nav-item-blue"><i class="bi bi-person-gear"></i><span>Gucunga Abakoresha</span></NavLink>
+            <NavLink href="vendeurs" class="nav-item-blue"><i class="bi bi-shop"></i><span>Vendeurs</span></NavLink>
+            <NavLink href="fournisseurs" class="nav-item-blue"><i class="bi bi-truck"></i><span>Abatanga Ibicuruzwa</span></NavLink>
+            <NavLink href="gestion-agences" class="nav-item-blue"><i class="bi bi-geo-alt"></i><span>Agences</span></NavLink>
+
+        }
+
+        @if (!isCaissier && !isIdeni && !isUser)
+        {
+            <NavLink href="validation-commandes" class="nav-item-blue"><i class="bi bi-check2-square"></i><span>Validation Commande</span></NavLink>
+        }
+
+        @if (!isStock && !isCaissier && !isIdeni && !isUser)
+        {
+            <NavLink href="agence-retour" class="nav-item-blue"><i class="bi bi-arrow-return-left"></i><span>Retour Ibicuruzwa</span></NavLink>
+        }
+
+        @if (!isUser)
+        {
+            @if (isCaissier)
+            {
+                <NavLink href="/vente-historique" class="nav-item-blue sub"><i class="bi bi-file-text"></i><span>FACTURE</span></NavLink>
+                <NavLink href="paiement-dettes" class="nav-item-blue"><i class="bi bi-cash-coin"></i><span>💰 Paiement Amadeni</span></NavLink>
+        
+            }
+            else if (isIdeni)
+            {
+            }
+            else if (isStock)
+            {
+                <NavLink href="/agences-historique-commandes" class="nav-item-blue sub"><i class="bi bi-card-list"></i><span>Commande za agence</span></NavLink>
+            }
+            else
+            {
+     <NavLink href="dette-ancienne" class="nav-link">
+    <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Style="margin-right:8px; color:white;" />
+    <span style="color:white;">Ideni rya Kera</span>
+</NavLink> 
+                <NavLink href="paiement-dettes" class="nav-link">
+    <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Size="Size.Medium" Style="margin-right:8px; color:white;" />
+    <span style="color:white;">Aho barihira Amadeni</span>
+</NavLink>
+                <NavLink href="/entrepot-historique" class="nav-item-blue sub"><i class="bi bi-archive"></i><span>Muri Stock Entrepot</span></NavLink>
+                <NavLink href="/agences-historique-commandes" class="nav-item-blue sub"><i class="bi bi-card-list"></i><span>Commande za agence</span></NavLink>
+                <NavLink href="/agence-historique" class="nav-item-blue sub"><i class="bi bi-box2"></i><span>Muri Stock za Agence</span></NavLink>
+                <NavLink href="/vente-historique" class="nav-item-blue sub"><i class="bi bi-graph-up"></i><span>Mukugurisha ibidandazwa</span></NavLink>
+ <NavLink class="nav-link" href="historique-paiements-clients" style="color:#ffffff !important;">
+    <span class="bi bi-receipt-cutoff" style="color:#ffffff !important; font-size:18px; margin-right:8px;"></span>
+    <span style="color:#ffffff !important;">Uko abakiriya bagiye barariha</span>
+</NavLink>
+            }
+        }
+
+        <div style="margin-top:24px; padding:0 6px;">
+    <button @onclick="async () => await HandleLogout()" style="width:100%; display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:8px; background:rgba(255,255,255,0.1); color:#fff; border:1px solid rgba(255,255,255,0.2); font-weight:500; font-size:12.5px; cursor:pointer;">
+         <i class="bi bi-box-arrow-right"></i> Déconnexion
+    </button>
+</div>
+
+    </nav>
+</div>
+
+<style>
+.nav-item-blue{
+    display:flex; align-items:center; gap:11px; 
+    padding:9px 12px; border-radius:8px; 
+    color:rgba(255,255,255,0.75)!important;
+    text-decoration:none!important; 
+    font-size:12.5px; font-weight:400;
+    margin-bottom:2px;
+    transition:all 0.2s ease;
+}
+.nav-item-blue i{
+    font-size:16px; min-width:20px; 
+    color:rgba(255,255,255,0.7);
+}
+.nav-item-blue:hover{
+    background:rgba(255,255,255,0.08)!important; 
+    color:#fff!important;
+}
+.nav-item-blue:hover i{color:#fff;}
+.nav-item-blue.active{
+    background:rgba(255,255,255,0.15)!important;
+    color:#fff!important; 
+    font-weight:500;
+    box-shadow:0 1px 3px rgba(0,0,0,0.2);
+}
+.nav-item-blue.active i{color:#fff!important;}
+/* Pour Facture Globale en jaune comme dans photo - optionnel */
+.nav-item-blue.active.gold{ color:#fbbf24!important; }
+.nav-item-blue.active.gold i{ color:#fbbf24!important; }
+
+.nav-item-blue.sub{
+    padding:7px 12px 7px 28px; font-size:11.5px; 
+    color:rgba(255,255,255,0.6)!important;
+    margin-left:4px;
+}
+.nav-item-blue.sub.active{ color:#fff!important; }
+</style>
+
+@code {
+    private bool _sessionRestored = false; // 🆕 GUSA — kugira LoadFromStorage ikorwe rimwe
+    protected override void OnInitialized() => UserSession.OnChange += StateHasChanged;
+    public void Dispose() => UserSession.OnChange -= StateHasChanged;
+
+    // 🆕 GUSA — Niba NavMenu ifungutse mbere yuko MainLayout asubiza session, subiza hano nawe
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_sessionRestored)
+        {
+            _sessionRestored = true;
+            try
+            {
+                if (string.IsNullOrWhiteSpace(UserSession.GetEffectiveUsername()))
+                {
+                    await UserSession.LoadFromStorageAsync(JS);
+                    StateHasChanged();
+                }
+            }
+            catch { }
+        }
+    }
+
+    private async Task HandleLogout()
+    {
+        try { await UserSession.ClearStorageAsync(JS); } catch {} // 🆕 GUSA — suka session ya UserSession
+        try { await JS.InvokeVoidAsync("eval", "localStorage.clear(); sessionStorage.clear();"); } catch {}
+        UserSession.Logout();
+        Navigation.NavigateTo("/login", true);
+    }
+}

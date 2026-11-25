@@ -1,0 +1,210 @@
+﻿@page "/clients"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@inject JacksonBusinessCenter.Data.AppDbContext DbContext
+@inject IDbContextFactory<JacksonBusinessCenter.Data.AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+@inject IJSRuntime JSRuntime
+@inject JacksonBusinessCenter.Services.UserSessionService UserSessionService
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthStateProvider
+
+<MudCard Elevation="3" Class="pa-4 mb-4 rounded-xl" Style="background: linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%); color: white;">
+    <div class="d-flex align-center gap-3">
+        <div style="background-color: rgba(255, 255, 255, 0.2); border-radius: 12px; padding: 12px;">
+            <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" Style="color: white;" />
+        </div>
+        <div>
+            <MudText Typo="Typo.h5" Class="font-weight-bold">Gucunga Abakiliya (Clients)</MudText>
+            <MudText Typo="Typo.body2" Style="opacity: 0.85;">Andika, hindura, cyangwa usibe abakiliya bose byuzuye</MudText>
+        </div>
+    </div>
+</MudCard>
+
+<div class="row">
+    <div class="col-md-4">
+        <MudCard Elevation="2" Class="pa-4 rounded-xl mb-4">
+            <MudText Typo="Typo.h6" Class="font-weight-bold mb-3" Style="color: #2b2f42;">
+                @(currentClient.Id > 0 ? "Hindura Umukiriya" : "Andika Umukiriya Mushya")
+            </MudText>
+            <EditForm Model="currentClient" OnValidSubmit="SaveClient">
+                <DataAnnotationsValidator />
+                <div class="mb-3"><MudTextField T="string" Label="Amazina y'Umukiriya" @bind-Value="currentClient.Name" Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" RequiredError="Amazina ni ngombwa!" /></div>
+                <div class="mb-3"><MudTextField T="string" Label="Telefone" @bind-Value="currentClient.Phone" Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" RequiredError="Telefone ni ngombwa!" /></div>
+                <div class="mb-3"><MudTextField T="string" Label="NIF" @bind-Value="currentClient.Nif" Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" RequiredError="NIF ni ngombwa!" /></div>
+                <div class="mb-3"><MudTextField T="string" Label="Aderesi" @bind-Value="currentClient.Address" Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" RequiredError="Aderesi ni ngombwa!" /></div>
+                <div class="mb-3">
+                    <label class="form-label font-weight-bold mb-1" style="font-size: 0.85rem; color: #555;">Agence *</label>
+                    <select class="form-control" @bind="currentClient.AgenceId" style="height: 45px; border-radius: 8px; border: 1px solid #ccc; padding: 0 12px; width: 100%;">
+                        <option value="0">-- Hitamo Agence --</option>
+                        @if (agencesList != null){ @foreach (var agence in agencesList){ <option value="@agence.Id">@agence.Name</option> } }
+                    </select>
+                </div>
+                <div class="d-flex gap-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true" ButtonType="ButtonType.Submit">@(currentClient.Id > 0 ? "Vugurura" : "Bika Umukiriya")</MudButton>
+                    @if (currentClient.Id > 0){ <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="CancelEdit">Hagarika</MudButton> }
+                </div>
+            </EditForm>
+        </MudCard>
+    </div>
+    <div class="col-md-8">
+        <MudCard Elevation="2" Class="pa-4 rounded-xl mb-4">
+            <MudText Typo="Typo.h6" Class="font-weight-bold mb-3" Style="color: #2b2f42;">Urutonde rw'Abakiliya Banditse</MudText>
+            <MudTable Items="clientsList" T="Client" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Height="400px" FixedHeader="true">
+                <HeaderContent><MudTh>Amazina</MudTh><MudTh>Telefone</MudTh><MudTh>NIF</MudTh><MudTh>Aderesi</MudTh><MudTh>Agence</MudTh><MudTh Style="text-align:right">Action</MudTh></HeaderContent>
+                <RowTemplate>
+                    <MudTd><b>@context.Name</b></MudTd><MudTd>@context.Phone</MudTd><MudTd><MudChip T="string" Size="Size.Small" Color="Color.Info">@context.Nif</MudChip></MudTd><MudTd>@context.Address</MudTd><MudTd>@agencesList.FirstOrDefault(a => a.Id == context.AgenceId)?.Name</MudTd>
+                    <MudTd Style="text-align:right"><MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small" OnClick="() => EditClient(context)" /><MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="() => ConfirmDelete(context)" /></MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudCard>
+    </div>
+</div>
+
+@code {
+    private Client currentClient = new();
+    private List<Client> clientsList = new();
+    private List<Agence> agencesList = new();
+    private bool IsAdmin => UserSessionService.Role == "Admin" || UserSessionService.Role == "Sous Admin" || UserSessionService.GetEffectiveRole()?.ToLower().Contains("admin") == true || UserSessionService.Username?.ToLower().Contains("admin") == true;
+
+    protected override async Task OnInitializedAsync() { await LoadAgences(); await LoadClients(); }
+
+    private async Task<int> GetEffectiveAgenceIdAsync()
+    {
+        if (IsAdmin) return 0;
+        if (UserSessionService.AgenceId > 0) return UserSessionService.AgenceId;
+        try
+        {
+            using var ctx = await DbFactory.CreateDbContextAsync();
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var identityName = authState.User.Identity?.Name ?? "";
+            var candidates = new List<string> { identityName ?? "", UserSessionService.Username ?? "", UserSessionService.GetEffectiveUsername() ?? "" }
+                .Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
+            foreach (var name in candidates)
+            {
+                var u = await ctx.Utilisateurs.AsNoTracking().FirstOrDefaultAsync(x => x.Username.ToLower() == name.ToLower());
+                if (u != null && u.AgenceId > 0) return u.AgenceId;
+            }
+        }
+        catch { }
+        return UserSessionService.AgenceId;
+    }
+
+    private async Task LoadAgences()
+    {
+        int effAgenceId = await GetEffectiveAgenceIdAsync();
+        if (IsAdmin)
+        {
+            agencesList = await DbContext.Agences.AsNoTracking().ToListAsync();
+        }
+        else if (effAgenceId > 0)
+        {
+            agencesList = await DbContext.Agences.Where(a => a.Id == effAgenceId).AsNoTracking().ToListAsync();
+            currentClient.AgenceId = effAgenceId;
+        }
+        else
+        {
+            // FIX: Ideni - F5 Ntihaze zose - Hagumaho Agence yiwe gusa
+            try
+            {
+                using var ctx = await DbFactory.CreateDbContextAsync();
+                var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+                var idName = authState.User.Identity?.Name ?? UserSessionService.Username ?? "";
+                if (!string.IsNullOrWhiteSpace(idName))
+                {
+                    var u = await ctx.Utilisateurs.AsNoTracking().FirstOrDefaultAsync(x => x.Username.ToLower() == idName.ToLower());
+                    if (u != null && u.AgenceId > 0)
+                    {
+                        agencesList = await ctx.Agences.Where(a => a.Id == u.AgenceId).AsNoTracking().ToListAsync();
+                        currentClient.AgenceId = u.AgenceId;
+                    }
+                    else { agencesList = new List<Agence>(); }
+                }
+                else { agencesList = new List<Agence>(); }
+            }
+            catch { agencesList = new List<Agence>(); }
+        }
+    }
+
+    private async Task LoadClients()
+    {
+        int effAgenceId = await GetEffectiveAgenceIdAsync();
+        if (IsAdmin)
+        {
+            clientsList = await DbContext.Clients.AsNoTracking().OrderByDescending(c => c.Id).ToListAsync();
+        }
+        else if (effAgenceId > 0)
+        {
+            clientsList = await DbContext.Clients.Where(c => c.AgenceId == effAgenceId).AsNoTracking().OrderByDescending(c => c.Id).ToListAsync();
+        }
+        else
+        {
+            // FIX: Ideni - F5 Ntihaze 0 kandi Ntihaze bose - Hagumaho Clients biwe gusa
+            try
+            {
+                using var ctx = await DbFactory.CreateDbContextAsync();
+                var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+                var idName = authState.User.Identity?.Name ?? UserSessionService.Username ?? "";
+                if (!string.IsNullOrWhiteSpace(idName))
+                {
+                    var u = await ctx.Utilisateurs.AsNoTracking().FirstOrDefaultAsync(x => x.Username.ToLower() == idName.ToLower());
+                    if (u != null && u.AgenceId > 0)
+                        clientsList = await ctx.Clients.Where(c => c.AgenceId == u.AgenceId).AsNoTracking().OrderByDescending(c => c.Id).ToListAsync();
+                    else
+                        clientsList = new List<Client>();
+                }
+                else { clientsList = new List<Client>(); }
+            }
+            catch { clientsList = new List<Client>(); }
+        }
+    }
+
+    private async Task SaveClient()
+    {
+        try
+        {
+            if (currentClient.AgenceId == 0){ Snackbar.Add("Hitamo Agence!", Severity.Warning); return; }
+            if (currentClient.Id > 0)
+            {
+                var existingClient = await DbContext.Clients.FindAsync(currentClient.Id);
+                if (existingClient != null)
+                {
+                    existingClient.Name = currentClient.Name; existingClient.Phone = currentClient.Phone; existingClient.Nif = currentClient.Nif; existingClient.Address = currentClient.Address; existingClient.AgenceId = currentClient.AgenceId;
+                    DbContext.Clients.Update(existingClient); Snackbar.Add("Amakuru y'umukiriya yavuguruwe neza!", Severity.Success);
+                }
+            }
+            else { DbContext.Clients.Add(currentClient); Snackbar.Add("Umukiriya yabitse neza!", Severity.Success); }
+            await DbContext.SaveChangesAsync(); CancelEdit(); await LoadClients();
+        }
+        catch (Exception ex){ Snackbar.Add($"Erreur: {ex.Message}", Severity.Error); }
+    }
+
+    private void EditClient(Client client)
+    {
+        currentClient = new Client { Id = client.Id, Name = client.Name, Phone = client.Phone, Nif = client.Nif, Address = client.Address, AgenceId = client.AgenceId, CreatedDate = client.CreatedDate };
+    }
+
+    private void CancelEdit()
+    {
+        currentClient = new Client();
+        if (!IsAdmin)
+        {
+            var effId = UserSessionService.AgenceId;
+            if (effId > 0) currentClient.AgenceId = effId;
+        }
+    }
+
+    private async Task ConfirmDelete(Client client)
+    {
+        bool confirmed = await JSRuntime.InvokeAsync<bool>("confirm", $"Urashaka koko gusiba umukiriya '{client.Name}'?");
+        if (confirmed)
+        {
+            try
+            {
+                var clientToDelete = await DbContext.Clients.FindAsync(client.Id);
+                if (clientToDelete != null){ DbContext.Clients.Remove(clientToDelete); await DbContext.SaveChangesAsync(); Snackbar.Add("Umukiriya yasibwe neza!", Severity.Success); await LoadClients(); }
+            }
+            catch (Exception ex){ Snackbar.Add($"Ntabwo byashobotse gusiba: {ex.Message}", Severity.Error); }
+        }
+    }
+}

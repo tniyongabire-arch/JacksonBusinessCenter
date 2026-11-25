@@ -1,0 +1,494 @@
+﻿@page "/entrepot"
+@rendermode InteractiveServer
+@using JacksonBusinessCenter.Services
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@using System.Text.Json
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AppDbContext DbContext
+@inject IJSRuntime JS
+@inject IJSRuntime JSRuntime
+@inject ISnackbar Snackbar
+@inject UserSessionService UserSession
+@implements IDisposable
+<style>
+.no-print{background:linear-gradient(180deg,#eef2ff 0%,#f8fafc 40%,#ffffff 100%);padding:14px;border-radius:14px;}
+.no-print > div:first-child{background:linear-gradient(90deg,#0f172a 0%,#1e3a8a 55%,#0ea5e9 100%) !important;box-shadow:0 6px 18px rgba(15,23,42,.25);border-radius:12px !important;}
+.no-print .row.g-3 .card{border-radius:14px !important;box-shadow:0 4px 14px rgba(15,23,42,.08);transition:transform .15s ease;}
+.no-print .row.g-3 .card:hover{transform:translateY(-2px);}
+.no-print .card{border-radius:12px !important;box-shadow:0 3px 12px rgba(15,23,42,.06);border:1px solid #e2e8f0 !important;background:#ffffff;}
+.mud-tabs .mud-tab{font-weight:700;}
+.mud-tabs .mud-tab.mud-tab-active{color:#1e3a8a !important;}
+.mud-tabs .mud-tab-slider{background:linear-gradient(90deg,#1e3a8a,#0ea5e9) !important;height:3px;}
+.mud-table thead th{background:linear-gradient(180deg,#1e293b,#334155) !important;color:#fff !important;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.3px;}
+.mud-table tbody tr:nth-child(even){background:#f8fafc;}
+.mud-table tbody tr:hover{background:#e0f2fe !important;}
+.mud-button-filled.mud-button-filled-primary{background:linear-gradient(90deg,#2563eb,#0ea5e9) !important;}
+.mud-button-filled.mud-button-filled-success{background:linear-gradient(90deg,#16a34a,#22c55e) !important;}
+.mud-button-filled.mud-button-filled-warning{background:linear-gradient(90deg,#d97706,#f59e0b) !important;color:#fff !important;}
+.mud-button-filled.mud-button-filled-error{background:linear-gradient(90deg,#dc2626,#ef4444) !important;}
+.mud-button-filled.mud-button-filled-info{background:linear-gradient(90deg,#0891b2,#06b6d4) !important;}
+.form-control,.mud-input{border-radius:8px !important;border-color:#cbd5e1 !important;}
+.form-control:focus{border-color:#2563eb !important;box-shadow:0 0 0 3px rgba(37,99,235,.15);outline:none;}
+.mud-overlay .mud-card{border-radius:14px !important;box-shadow:0 20px 50px rgba(15,23,42,.30);border-top:5px solid #2563eb;}
+.print-area{border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.12);}
+</style>
+@if (activeFactureToPrint != null)
+{
+    <div class="print-area pa-4" style="background: white; color: black; max-width: 800px; margin: 0 auto; border: 1px solid #ccc; font-family: Arial, sans-serif;">
+        <div style="text-align: center; border-bottom: 2px solid #333; padding-bottom: 15px; margin-bottom: 20px;">
+            <h1 style="margin:0; color: #2575fc; font-size: 2rem;">FACTURE D'ENTRÉE</h1>
+            <h3 style="margin: 5px 0 0 0; color: #333;">N°: @(activeFactureToPrint?.NumeroFacture ?? "N/A")</h3>
+        </div>
+        <div class="row" style="margin-bottom: 20px; display: flex; justify-content: space-between;">
+            <div style="flex: 1; padding-right: 10px;">
+                <h4 style="margin:0 0 5px 0; color: #2575fc; border-bottom: 1px solid #ddd;">Informations du Vendeur</h4>
+                <p style="margin:0;"><b>Nom:</b> @(activeFactureToPrint?.VendeurName ?? "")</p>
+                <p style="margin:0;"><b>NIF:</b> @(activeFactureToPrint?.VendeurNIF ?? "")</p>
+                <p style="margin:0;"><b>Adresse:</b> @(activeFactureToPrint?.VendeurAddress ?? "")</p>
+                <p style="margin:0;"><b>Tel:</b> @(activeFactureToPrint?.VendeurPhone ?? "")</p>
+            </div>
+            <div style="flex: 1; padding-left: 10px; border-left: 1px dashed #ccc;">
+                <h4 style="margin:0 0 5px 0; color: #e65100; border-bottom: 1px solid #ddd;">Identification du Fournisseur</h4>
+                @{ var premierFournisseur = activeFactureToPrint?.Lignes?.FirstOrDefault(); }
+                @if (premierFournisseur != null)
+                {
+                    <p style="margin:0;"><b>Nom:</b> @(premierFournisseur.FournisseurName ?? "")</p>
+                    <p style="margin:0;"><b>Adresse:</b> @(premierFournisseur.FournisseurAddress ?? "")</p>
+                    <p style="margin:0;"><b>Tel:</b> @(premierFournisseur.FournisseurPhone ?? "")</p>
+                    <p style="margin:0;"><b>NIF:</b> @(premierFournisseur.FournisseurNIF ?? "")</p>
+                    <p style="margin:0;"><b>Email:</b> @(premierFournisseur.FournisseurEmail ?? "")</p>
+                }
+                else { <p style="margin:0;">N/A</p> }
+            </div>
+        </div>
+        <div style="margin-bottom: 15px; text-align: right;">
+            <p style="margin:0;"><b>Itariki:</b> @(activeFactureToPrint?.DateFacture.ToString("dd/MM/yyyy HH:mm") ?? "")</p>
+            <p style="margin:0;"><b>Ubwishyuzi:</b> @((activeFactureToPrint?.ResteAPayer ?? 0) > 0 ? "Dette" : "Payée")</p>
+            <p style="margin:0;"><b>Destination:</b> @(activeFactureToPrint?.DestinationType == "DEPOT" ? $"🏬 Depot - {activeFactureToPrint?.Depot?.Nom ?? $"Depot {activeFactureToPrint?.DepotId}"}" : "🏭 Entrepot Central")</p>
+        </div>
+        @if (activeFactureToPrint?.Lignes != null && activeFactureToPrint.Lignes.Any())
+        {
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+            <thead><tr style="background-color: #f4f4f4;"><th style="border: 1px solid #ddd; padding: 8px; text-align: center;">N°</th><th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Igicuruzwa</th><th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Catégorie</th><th style="border: 1px solid #ddd; padding: 8px; text-align: center;">Qty</th><th style="border: 1px solid #ddd; padding: 8px; text-align: right;">P. Achat</th><th style="border: 1px solid #ddd; padding: 8px; text-align: right;">Total</th></tr></thead>
+            <tbody>@{ int printCounter = 1; } @foreach (var ligne in activeFactureToPrint.Lignes){ <tr><td style="border: 1px solid #ddd; padding: 8px; text-align: center;">@printCounter</td><td style="border: 1px solid #ddd; padding: 8px;">@(ligne?.ProductName ?? "")</td><td style="border: 1px solid #ddd; padding: 8px;"><b>@(ligne?.Category ?? "")</b></td><td style="border: 1px solid #ddd; padding: 8px; text-align: center;">@(ligne?.Quantity ?? 0)</td><td style="border: 1px solid #ddd; padding: 8px; text-align: right;">@((ligne?.PurchasePrice ?? 0).ToString("N0")) FBU</td><td style="border: 1px solid #ddd; padding: 8px; text-align: right;">@(((ligne?.Quantity ?? 0) * (ligne?.PurchasePrice ?? 0)).ToString("N0")) FBU</td></tr> printCounter++; }</tbody>
+        </table>
+        }
+        <div class="d-flex justify-space-between align-center" style="margin-top: 20px;">
+            <div style="text-align: left; margin-top: 15px;">
+                <img src="@($"https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=Facture:{activeFactureToPrint?.NumeroFacture}")" alt="QR Code" style="width: 100px; height: 100px; border: 1px solid #ddd; padding: 4px;" />
+                <div style="margin-top: 5px; font-size: 13px; color: #333;"><b>Vérificateur:</b> @(currentVerifierName ?? "Admin")</div>
+            </div>
+            <div style="text-align: right; line-height: 1.5;">
+                <div style="font-size: 1.05rem; margin-bottom: 4px;"><strong>Total Yose:</strong> 🇧🇮 @((activeFactureToPrint?.TotalMontantFBU ?? 0).ToString("N0")) FBU @if (tauxUSD > 0) { <span>| 🇺🇸 @(((activeFactureToPrint?.TotalMontantFBU ?? 0) / tauxUSD).ToString("N2")) USD</span> } @if (tauxEUR > 0) { <span>| 🇪🇺 @(((activeFactureToPrint?.TotalMontantFBU ?? 0) / tauxEUR).ToString("N2")) EUR</span> }</div>
+                <div style="font-size: 1.05rem; color: #2e7d32; margin-bottom: 4px;"><strong>Yishyuwe:</strong> 🇧🇮 @((activeFactureToPrint?.MontantPaye ?? 0).ToString("N0")) FBU</div>
+                <div style="font-size: 1.05rem; color: #c62828;"><strong>Asigayemo:</strong> 🇧🇮 @(Math.Max(0, activeFactureToPrint?.ResteAPayer ?? 0).ToString("N0")) FBU</div>
+            </div>
+        </div>
+        <div class="no-print mt-4 d-flex gap-2 justify-end">
+            <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ImprimerFacture">Printia</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="() => activeFactureToPrint = null">Funga</MudButton>
+        </div>
+    </div>
+}
+<div class="no-print">
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; color:white; padding:10px 15px; border-radius:10px; margin-bottom:10px;">
+        <MudText Typo="Typo.h4" Class="mb-0 font-weight-bold" Color="Color.Inherit" Style="margin:0;">Entrepot & Facturation</MudText>
+        <div style="display:flex; gap:8px;">
+            <span style="padding:6px 12px; border-radius:20px; font-weight:800; font-size:11px; background:@(isOnline? "#22c55e" : "#ef4444");">@(isOnline? "🟢 EN LIGNE" : "🔴 HORS LIGNE")</span>
+            @if(queueCount>0){ <span style="padding:6px 12px; border-radius:20px; font-weight:800; font-size:11px; background:#f59e0b;">⏳ @queueCount EN ATTENTE</span> }
+        </div>
+    </div>
+    @if(showSyncSuccess){
+        <div style="background:#dcfce7; border:2px solid #22c55e; color:#166534; padding:15px 20px; border-radius:10px; margin-bottom:15px; display:flex; justify-content:space-between; align-items:center;">
+            <div><b style="font-size:15px;">✅ SYNCHRONISATION RÉUSSIE!</b><br/><span style="font-size:13px;">@syncMessage - @DateTime.Now.ToString("HH:mm:ss")</span></div>
+            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="()=>showSyncSuccess=false" />
+        </div>
+    }
+    <MudCard Class="mb-3" Style="border:2px solid #2575fc; background:#f0f7ff;">
+        <MudCardContent>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.CloudDownload" OnClick="DownloadAllFullData">📥 TÉLÉCHARGER TOUT (Serveur → Phone)</MudButton>
+                <MudButton Color="Color.Success" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Sync" OnClick="SyncNow" Disabled="@(queueCount==0)">🔄 SYNC + AUTO-DELETE (@queueCount)</MudButton>
+                <MudChip T="string" Color="Color.Info" Size="Size.Small">Cache: @fullCacheStatus</MudChip>
+                <MudChip T="string" Color="Color.Warning" Size="Size.Small">Last: @lastSyncFull</MudChip>
+            </div>
+            <MudText Typo="Typo.caption" Class="mt-1">💡 Télécharger iyo uri ONLINE, hanyuma ujye OFFLINE - byose bikora! Sync isiba LocalStorage nka CSentry.</MudText>
+        </MudCardContent>
+    </MudCard>
+    @if (IsAdmin)
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-md-3"><div class="card p-3 text-center shadow-sm" style="background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%); border:1.5px solid #fca5a5; border-radius:12px;"><small style="color:#991b1b; font-weight:700;">💰 IGICIRO COSE CO KUGURA</small><h4 style="color:#dc2626; font-weight:800;">@totalAchatStock.ToString("N0") BIF</h4><small style="font-weight:600;">@totalQuantityStock unités • @StockFiltre.Count() types</small></div></div>
+            <div class="col-md-3"><div class="card p-3 text-center shadow-sm" style="background: linear-gradient(135deg, #eff6ff 0%, #bfdbfe 100%); border:1.5px solid #93c5fd; border-radius:12px;"><small style="color:#1e3a8a; font-weight:700;">🏷 IGICIRO COSE CO KUGURISHA</small><h4 style="color:#1e40af; font-weight:800;">@totalVenteStock.ToString("N0") BIF</h4><small style="font-weight:600;">AGACIRO K'IBICURUZWA NIBIGURISHWA VYOSE</small></div></div>
+            <div class="col-md-3"><div class="card p-3 text-center shadow-sm" style="background: linear-gradient(135deg, #f0fdf4 0%, #bbf7d0 100%); border:1.5px solid #86efac; border-radius:12px;"><small style="color:#14532d; font-weight:700;">📈 INYUNGU IRI MU BUBIKO</small><h4 style="color:#16a34a; font-weight:800;">@beneficeStock.ToString("N0") BIF</h4><small style="font-weight:600;">Marge: @margePourcentage.ToString("F1")%</small></div></div>
+            <div class="col-md-3"><div class="card p-3 text-center shadow-sm" style="background: linear-gradient(135deg, #fffbeb 0%, #fde68a 100%); border:1.5px solid #fcd34d; border-radius:12px;"><small style="color:#92400e; font-weight:700;">📦 IBICURUZWA BIRI MU BUBIKO</small><h4 style="color:#d97706; font-weight:800;">@StockFiltre.Count() produits</h4><small style="font-weight:600;">@totalQuantityStock unités totales</small></div></div>
+        </div>
+    }
+    @if (IsAdmin)
+    {
+        <div class="card p-3 mb-3">
+            <b>🏬 KUREMA DEPOT NSHANSHA</b>
+            @if (depotEnEditionId != 0)
+            {
+                <div class="mt-2 p-2" style="background:#fff3cd;border:1px solid #f59e0b;border-radius:6px;font-size:13px;"><b>✏ Urahinda Depot -</b> Hindura hano hasi, hanyuma kanda <b>💾 Bika Impinduka</b>. <a href="javascript:void(0)" @onclick="AnnulerEditionDepot" style="color:#dc2626;font-weight:800;">Hagarika guhindura</a></div>
+            }
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                <input class="form-control" style="max-width:200px" placeholder="Nom Depot ex: Depot Buja" @bind="newDepotNom" />
+                <input class="form-control" style="max-width:150px" placeholder="Code ex: DEP-BUJA" @bind="newDepotCode" />
+                <input class="form-control" style="max-width:200px" placeholder="Adresse" @bind="newDepotAdresse" />
+                <MudButton Variant="Variant.Filled" Color="@(depotEnEditionId != 0 ? Color.Warning : Color.Success)" OnClick="AjouterDepot">@(depotEnEditionId != 0 ? "💾 Bika Impinduka" : "➕ Kora Depot")</MudButton>
+                @if (depotEnEditionId != 0) { <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="AnnulerEditionDepot">Hagarika</MudButton> }
+            </div>
+            @if (depotsList.Any())
+            {
+                <div class="mt-2" style="display:flex;gap:8px;flex-wrap:wrap;">
+                    @foreach (var d in depotsList)
+                    {
+                        <div style="background:#f0f7ff;border:1px solid #7dd3fc;border-radius:10px;padding:8px 10px;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                            <span style="font-weight:700;">🏬 @d.Nom (@d.Code) - @(d.Adresse ?? "")</span>
+                            <MudButton Variant="Variant.Filled" Color="Color.Warning" Size="Size.Small" OnClick="() => EditerDepot(d)">✏ Hindura</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => SupprimerDepot(d.Id)">🗑 Siba</MudButton>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+    <div class="card p-3 mb-3" style="border:2px solid #22c55e;">
+        <b>🔍 RABA IBIRI MURI ENTREPOT/DEPOT ZITANDUKANYE</b>
+        <select class="form-control mt-2" @bind="filtreDepotId" @bind:after="OnFiltreDepotChanged">
+            <option value="-1">📦 Tout - Entrepot + Depots zose</option>
+            <option value="0">🏭 Entrepot Central gusa</option>
+            @foreach (var d in depotsList) { <option value="@d.Id">🏬 @d.Nom (@d.Code)</option> }
+        </select>
+    </div>
+    <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true">
+        @if (!isAgentStock)
+        {
+        <MudTabPanel Text="1. Kwakira & Gusohora Facture" Icon="@Icons.Material.Filled.AddShoppingCart">
+            <div class="mb-3 p-3" style="border:2px solid @(isOfflineForced? "#ef4444" : "#22c55e"); border-radius:10px; background:@(isOfflineForced? "#fef2f2" : "#f0f4"); display:flex; gap:20px; align-items:center; flex-wrap:wrap;">
+                <b>🌐 Mode Entrepot:</b>
+                <div class="form-check"><input class="form-check-input" type="radio" name="modeRadio" id="modeOnline2" checked="@(!isOfflineForced)" @onchange="() => ToggleOfflineMode(false)" /><label class="form-check-label" for="modeOnline2" style="font-weight:800; color:#22c55e; cursor:pointer;">🟢 ONLINE</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="modeRadio" id="modeOffline2" checked="@isOfflineForced" @onchange="() => ToggleOfflineMode(true)" /><label class="form-check-label" for="modeOffline2" style="font-weight:800; color:#ef4444; cursor:pointer;">🔴 OFFLINE FORCÉ</label></div>
+            </div>
+            <MudGrid>
+                <MudItem xs="12" md="5">
+                    <MudCard Elevation="3" Class="pa-4">
+                        <MudText Typo="Typo.h6" Class="mb-3">Kwinjiza Igicuruzwa</MudText>
+                        <div class="mb-3"><label class="form-label font-weight-bold" style="font-size: 0.85rem; color: #555;">1. Nom du Fournisseur *</label><select class="form-control" @bind="newItem.FournisseurId" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #b0bec5; background-color: #fff;"><option value="0">-- Hitamo Fournisseur --</option>@foreach (var f in fournisseursList){ <option value="@f.Id">@f.Name</option> }</select></div>
+                        <div class="mb-3 p-2" style="border: 1px solid #b0bec5; border-radius: 4px; background-color: #fafafa;"><label class="form-label font-weight-bold d-block mb-2" style="font-size: 0.85rem; color: #555;">Ubwoko bw'Igicuruzwa *</label><div class="d-flex gap-4"><div class="form-check"><input class="form-check-input" type="radio" name="productTypeRadio" id="radioNouveau" checked="@(!isExistingProduct)" @onclick="() => OnProductTypeChanged(false)" /><label class="form-check-label" for="radioNouveau" style="cursor: pointer; font-size: 0.9rem;">➕ Nouveau Produit</label></div><div class="form-check"><input class="form-check-input" type="radio" name="productTypeRadio" id="radioExistant" checked="@isExistingProduct" @onclick="() => OnProductTypeChanged(true)" /><label class="form-check-label" for="radioExistant" style="cursor: pointer; font-size: 0.9rem;">📦 Produit Existant</label></div></div></div>
+                        @if (!isExistingProduct){ <div class="mb-3"><MudTextField T="string" @bind-Value="newItem.Name" Label="Nom du produit mushya *" Variant="Variant.Outlined" Margin="Margin.Dense" /></div><div class="mb-3"><MudTextField T="string" @bind-Value="newItem.Category" Label="Catégorie" Variant="Variant.Outlined" Margin="Margin.Dense" /></div> }
+                        else{ <div class="mb-3 p-3" style="background: #f1f8e9; border: 1px solid #c8e6c9; border-radius: 4px;"><label class="form-label font-weight-bold" style="font-size: 0.85rem; color: #2e7d32;">🔍 Shaka Igicuruzwa cyangwa Uhitemo:</label><input type="text" class="form-control mb-2" placeholder="Andika izina ry'igicuruzwa..." @bind="searchProductQuery" @bind:event="oninput" style="padding: 6px; border: 1px solid #a5d6a7; border-radius: 4px;" /><select class="form-control" @onchange="OnSelectExistingProductChange" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #81c784; background-color: #fff;"><option value="">-- Hitamo muri Top 5 cyangwa ibyabonetse --</option>@foreach (var s in FilteredStockList){ <option value="@s.Name">@s.Name (Stock: @s.StockQuantity | P.A: @s.PurchasePrice FBU)</option> }</select></div><div class="mb-3"><MudTextField T="string" @bind-Value="newItem.Category" Label="Catégorie" Variant="Variant.Outlined" Margin="Margin.Dense" /></div> }
+                        <MudNumericField T="int" @bind-Value="newItem.StockQuantity" Label="Quantité (Qte) *" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+                        <MudNumericField T="decimal" @bind-Value="newItem.PurchasePrice" Label="Prix d'achat *" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+                        <MudNumericField T="decimal" @bind-Value="newItem.SellingPrice" Label="Prix de vente *" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
+                        <MudNumericField T="int" @bind-Value="newItem.QteAlerte" Label="Qte d'alerte *" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" Min="0" />
+                        <div class="mb-3"><label class="form-label font-weight-bold" style="font-size: 0.85rem; color: #555;">Itariki (Date par choix)</label><input type="datetime-local" class="form-control" @bind="selectedCustomDate" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #b0bec5; background-color: #fff;" /></div>
+                        <MudButton Variant="Variant.Filled" Color="Color.Info" FullWidth="true" OnClick="AddPreviewItem">Ongeraho muri Preview</MudButton>
+                    </MudCard>
+                </MudItem>
+                <MudItem xs="12" md="7">
+                    <MudCard Elevation="3" Class="pa-4">
+                        <MudText Typo="Typo.h6" Class="mb-3">Urutonde (Preview)</MudText>
+                        <div class="mb-3" style="border: 2px dashed #ff9800; padding: 10px; border-radius: 6px; background-color: #fff8e1;"><label class="form-label font-weight-bold text-danger" style="font-size: 0.9rem;">⚠ Hitamo Vendeur (Uwakoze Facture) *</label><MudSelect T="int" Label="Hitamo Vendeur" @bind-Value="selectedVendeurId" Variant="Variant.Outlined" Class="mb-3" Style="background-color: #fff;"><MudSelectItem Value="0">-- Hitamo Vendeur hano --</MudSelectItem>@foreach (var v in vendeursList){ <MudSelectItem Value="@v.Id">@v.Name (NIF: @v.NIF)</MudSelectItem> }</MudSelect></div>
+                        <div class="row mb-3 p-2" style="background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px;"><div class="col-6"><MudNumericField T="decimal" @bind-Value="tauxUSD" Label="Taux 1 USD (FBU)" Variant="Variant.Outlined" Margin="Margin.Dense" /></div><div class="col-6"><MudNumericField T="decimal" @bind-Value="tauxEUR" Label="Taux 1 EUR (FBU)" Variant="Variant.Outlined" Margin="Margin.Dense" /></div></div>
+                        <div class="mb-3 p-3" style="border:2px solid #7dd3fc;border-radius:10px;background:#f0f7ff;">
+                            <b>📍 AHO COMMANDE IJA - Hitamo mbere yo kwemeza</b>
+                            <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;">
+                                <label style="flex:1;background:@(destinationType=="ENTREPOT"?"#dcfce7":"white");border:2px solid @(destinationType=="ENTREPOT"?"#22c55e":"#e2e8f0");padding:10px;border-radius:10px;cursor:pointer;"><input type="radio" name="dest" checked="@(destinationType=="ENTREPOT")" @onchange='()=>destinationType="ENTREPOT"' /> <b>🏭 ENTREPOT CENTRAL</b><br/><small>Commande kija muri stock central</small></label>
+                                <label style="flex:1;background:@(destinationType=="DEPOT"?"#fef3c7":"white");border:2px solid @(destinationType=="DEPOT"?"#f59e0b":"#e2e8f0");padding:10px;border-radius:10px;cursor:pointer;"><input type="radio" name="dest" checked="@(destinationType=="DEPOT")" @onchange='()=>destinationType="DEPOT"' /> <b>🏬 DEPOT DIRECT</b><br/><small>Commande kija direct muri depot</small></label>
+                            </div>
+                            @if (destinationType == "DEPOT")
+                            {
+                                <select class="form-control mt-2" @bind="commandeDepotId" style="border:2px solid #f59e0b;"><option value="0">-- Hitamo Depot --</option>@foreach (var d in depotsList.Where(x => x.EstActif)) { <option value="@d.Id">@d.Nom - @d.Code</option> }</select>
+                                @if (commandeDepotId == 0) { <small class="text-danger">⚠ Hitamo Depot mbere yo kwemeza</small> }
+                            }
+                        </div>
+                        <MudTable T="StockItemModel" Items="previewItems" Dense="true" Hover="true" Elevation="0"><HeaderContent><MudTh Style="width: 50px;">N°</MudTh><MudTh>Produit</MudTh><MudTh>Catégorie</MudTh><MudTh>Qte</MudTh><MudTh>P. Achat</MudTh><MudTh>P. Vente</MudTh><MudTh></MudTh></HeaderContent><RowTemplate>@{ var rowIndex = previewItems.IndexOf(context) + 1; }<MudTd><b>@rowIndex</b></MudTd><MudTd>@context.Name</MudTd><MudTd>@context.Category</MudTd><MudTd>@context.StockQuantity</MudTd><MudTd>@context.PurchasePrice.ToString("N0")</MudTd><MudTd>@context.SellingPrice.ToString("N0")</MudTd><MudTd><MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="() => previewItems.Remove(context)" /></MudTd></RowTemplate></MudTable>
+                        @if (previewItems.Any())
+                        {
+                            var totalFBU = previewItems.Sum(x => x.StockQuantity * x.PurchasePrice);
+                            var totalUSD = tauxUSD > 0 ? totalFBU / tauxUSD : 0;
+                            var totalEUR = tauxEUR > 0 ? totalFBU / tauxEUR : 0;
+                            var resteAPayer = isPaidFully ? 0 : Math.Max(0, totalFBU - montantPartielPaye);
+                            <MudDivider Class="my-4" />
+                            <div class="mb-3 pa-3" style="background-color: #e3f2fd; border-radius: 6px; border: 1px solid #90caf9;">
+                                <div style="font-size: 1.1rem; font-weight: 800;">🇧🇮 <b>@totalFBU.ToString("N0") FBU</b></div>
+                                <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-top: 8px; font-size: 0.95rem;"><span style="background: white; padding: 4px 10px; border-radius: 12px; border: 1px solid #90caf9;">💵 <b>@totalUSD.ToString("N2") USD</b></span><span style="background: white; padding: 4px 10px; border-radius: 12px; border: 1px solid #90caf9;">💶 <b>@totalEUR.ToString("N2") EUR</b></span></div>
+                                <div style="margin-top: 6px; font-size: 0.8rem; color: #555;">Taux: 1 USD = @tauxUSD.ToString("N0") FBU | 1 EUR = @tauxEUR.ToString("N0") FBU</div>
+                            </div>
+                            <div class="mb-3"><label class="form-label font-weight-bold">Ubwishyu bwa Facture *</label><select class="form-control" @value="paymentStatusString" @onchange="OnPaymentStatusChanged" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc; background-color: #fff;"><option value="true">✅ Facture yararishwe yose (Payée)</option><option value="false">❌ Ntiyarishwe yose (Dette)</option></select></div>
+                            @if (!isPaidFully)
+                            {
+                                <div class="mb-3">
+                                    <MudNumericField T="decimal" @bind-Value="montantPartielPaye" Label="Amafaranga yishyuwe (FBU) *" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" Max="@totalFBU" />
+                                    @if (montantPartielPaye > totalFBU) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">❌ Amafaranga yishyuwe (@montantPartielPaye.ToString("N0") FBU) ntagomba kurenga TOTAL (@totalFBU.ToString("N0") FBU)!</MudAlert> }
+                                    else if (montantPartielPaye > 0) { var resteUSD = tauxUSD > 0 ? resteAPayer / tauxUSD : 0; var resteEUR = tauxEUR > 0 ? resteAPayer / tauxEUR : 0; <div class="pa-2 mt-2" style="background: #fff3e0; border-radius: 4px; font-size: 0.9rem;"><div>💰 Reste: <b>@resteAPayer.ToString("N0") FBU</b> | 💵 @resteUSD.ToString("N2") USD | 💶 @resteEUR.ToString("N2") EUR</div></div> }
+                                </div>
+                            }
+                            <MudButton Variant="Variant.Filled" Color="@(isOfflineForced? Color.Warning : Color.Primary)" Size="Size.Large" FullWidth="true" Disabled="@(!isPaidFully && montantPartielPaye > totalFBU)" OnClick="ValiderAvecOfflineSupport">@(isOfflineForced? $"💾 BIKA OFFLINE ({previewItems.Count})" : (isOnline? "Emeza Winjize mu Bubiko & Kora Facture" : $"💾 Bika Offline ({previewItems.Count}) - Sync inyuma"))</MudButton>
+                        }
+                        @if (!string.IsNullOrEmpty(serverErrorMessage)){ <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-4 mt-3" Elevation="4"><strong>Ikosa ryagaragaye:</strong> @serverErrorMessage</MudAlert> }
+                    </MudCard>
+                </MudItem>
+            </MudGrid>
+        </MudTabPanel>
+        <MudTabPanel Text="2. Historique & Annulation" Icon="@Icons.Material.Filled.History">
+            <MudTable T="FactureEntree" Items="historiqueFactures" Dense="true" Hover="true" Elevation="2"><HeaderContent><MudTh>Numero</MudTh><MudTh>Itariki</MudTh><MudTh>Vendeur</MudTh><MudTh>NIF Vendeur</MudTh><MudTh>Aho Bijanwa Ibicuruzwa</MudTh><MudTh>Total (FBU)</MudTh><MudTh>Umwenda (Reste)</MudTh><MudTh>Ibikorwa</MudTh></HeaderContent><RowTemplate><MudTd><b>@context.NumeroFacture</b></MudTd><MudTd>@context.DateFacture.ToString("dd/MM/yyyy HH:mm")</MudTd><MudTd>@context.VendeurName</MudTd><MudTd>@context.VendeurNIF</MudTd><MudTd>@if(context.DestinationType=="DEPOT"){ <span>🏬 @(context.Depot?.Nom ?? $"Depot {context.DepotId}")</span> } else { <span>🏭 Entrepot</span> }</MudTd><MudTd>@context.TotalMontantFBU.ToString("N0")</MudTd><MudTd Style="color: red;"><b>@Math.Max(0, context.ResteAPayer).ToString("N0")</b></MudTd><MudTd><div style="display:flex;gap:6px;flex-wrap:wrap;"><MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" StartIcon="@Icons.Material.Filled.Visibility" OnClick="() => VoirFactureHistorique(context.Id)">👁 Reba Facture</MudButton>@if (!context.IsCancelled){ <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" OnClick="() => AnnulerFacture(context.Id)">Annuler</MudButton> } else { <span class="text-muted font-italic">Yahagaritswe</span> }</div></MudTd></RowTemplate></MudTable>
+        </MudTabPanel>
+        }
+        <MudTabPanel Text="3. Stock Ububiko" Icon="@Icons.Material.Filled.Inventory">
+    <div class="mb-2">
+        <input type="text" class="form-control" placeholder="🔍 Shaka produit — andika izina canke catégorie..." @bind="rechercheStock" @bind:event="oninput" style="border:1.5px solid #2563eb; border-radius:8px;" />
+        @if (!string.IsNullOrWhiteSpace(rechercheStock))
+        {
+            <small class="text-muted">Résultat: @StockFiltreAffiche.Count() produit(s) — <a href="javascript:void(0)" @onclick="() => rechercheStock = string.Empty" style="color:#dc2626; font-weight:800;">✕ Futa recherche</a></small>
+        }
+    </div>
+    <MudTable T="StockItemModel" Items="StockFiltreAffiche.ToList()" Dense="true" Hover="true" Elevation="2">
+                <HeaderContent>
+                    @if (isAgentStock) { <MudTh>Igicuruzwa</MudTh><MudTh>Localisation</MudTh><MudTh>Stock Ihasigaye</MudTh> }
+                    else { <MudTh>Fournisseur</MudTh><MudTh>Igicuruzwa</MudTh><MudTh>Catégorie</MudTh><MudTh>Aho Bijanwa Ibicuruzwa</MudTh><MudTh>Stock Ihasigaye</MudTh><MudTh>Prix d'achat</MudTh><MudTh>Prix de vente</MudTh><MudTh>Ibikorwa</MudTh> }
+                </HeaderContent>
+                <RowTemplate>
+                    @if (isAgentStock) { <MudTd>@context.Name</MudTd><MudTd>@if(context.LocationType=="DEPOT"){ <span>🏬 @(context.Depot?.Nom ?? $"Depot {context.DepotId}")</span> } else { <span>🏭 Entrepot</span> }</MudTd><MudTd><b>@Math.Max(0, context.StockQuantity)</b></MudTd> }
+                    else
+                    {
+                        <MudTd>@context.FournisseurName</MudTd><MudTd>@context.Name</MudTd><MudTd>@context.Category</MudTd><MudTd>@if(context.LocationType=="DEPOT"){ <span>🏬 @(context.Depot?.Nom ?? $"Depot {context.DepotId}")</span> } else { <span>🏭 Entrepot</span> }</MudTd><MudTd><b>@Math.Max(0, context.StockQuantity)</b></MudTd><MudTd>@context.PurchasePrice.ToString("N0") FBU</MudTd><MudTd>@context.SellingPrice.ToString("N0") FBU</MudTd>
+                        <MudTd><div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Edit" OnClick="() => OpenEditModal(context)">Hindura</MudButton>
+                            @if (IsAdmin) { <MudButton Variant="Variant.Filled" Color="Color.Warning" Size="Size.Small" OnClick="() => OuvrirTransfert(context)">🔄 Transfert</MudButton> }
+                            @if (context.LocationType == "DEPOT" && IsAdmin) { <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => OuvrirAnnulationTransfert(context)">↩ Annuler Transfert - Subira Entrepot</MudButton> }
+                        </div></MudTd>
+                    }
+                </RowTemplate>
+            </MudTable>
+        </MudTabPanel>
+    </MudTabs>
+@if (isEditModalOpen && !isAgentStock)
+{
+    <MudOverlay Visible="true" DarkBackground="true" ZIndex="9999"><MudCard Elevation="4" Style="width: 450px; padding: 20px; background-color: white;"><MudCardHeader><CardHeaderContent><MudText Typo="Typo.h6">Guhindura Stock / Igicuruzwa</MudText></CardHeaderContent></MudCardHeader><MudCardContent><MudTextField @bind-Value="selectedItem.FournisseurId" Label="Izina rya furuniseri" Required="true" /><MudTextField @bind-Value="selectedItem.Name" Label="Izina ry'igicuruzwa" Required="true" /><MudTextField @bind-Value="selectedItem.Category" Label="Catégorie" /><MudNumericField @bind-Value="selectedItem.StockQuantity" Label="Stock Ihasigaye" Min="0" /><MudNumericField @bind-Value="selectedItem.PurchasePrice" Label="Prix d'achat" Format="N0" /><MudNumericField @bind-Value="selectedItem.SellingPrice" Label="Prix de vente" Format="N0" /><MudNumericField @bind-Value="selectedItem.QteAlerte" Label="Qte d'alerte" Min="0" HelperText="Niba stock igeze kuri iyi nombre, habaho alerte" /></MudCardContent><MudCardActions><MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="SaveEditedItem">Bika (Save)</MudButton><MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="CloseEditModal" Style="margin-left: 10px;">Hagarika</MudButton></MudCardActions></MudCard></MudOverlay>
+}
+@if (showTransfertModal && stockATransferer != null)
+{
+    <MudOverlay Visible="true" DarkBackground="true" ZIndex="9999"><MudCard Elevation="4" Style="width: 450px; padding: 20px; background-color: white;"><MudCardHeader><CardHeaderContent><MudText Typo="Typo.h6">🔄 Transfert - @stockATransferer.Name</MudText></CardHeaderContent></MudCardHeader><MudCardContent><p>Produit: <b>@stockATransferer.Name</b></p><p>Iva muri: <b>@(stockATransferer.LocationType == "DEPOT" ? $"🏬 {(stockATransferer.Depot?.Nom ?? $"Depot {stockATransferer.DepotId}")}" : "🏭 Entrepot Central")</b> | Stock: <b>@Math.Max(0, stockATransferer.StockQuantity)</b></p><label>📍 Kohereza he? *</label><select class="form-control" @bind="transfertDestinationType"><option value="DEPOT">🏬 Depot</option><option value="ENTREPOT">🏭 Entrepot Central</option></select>@if (transfertDestinationType == "DEPOT") { <label class="mt-2">🏬 Depot Destination</label><select class="form-control" @bind="transfertDepotId"><option value="0">-- Hitamo Depot --</option>@foreach (var d in depotsList){ <option value="@d.Id">@d.Nom (@d.Code)</option> }</select> }<label class="mt-2">Quantité à transférer</label><MudNumericField T="int" @bind-Value="transfertQuantite" Min="1" Max="@stockATransferer.StockQuantity" /></MudCardContent><MudCardActions><MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ConfirmerTransfert">✅ Confirmer</MudButton><MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="() => showTransfertModal = false">Hagarika</MudButton></MudCardActions></MudCard></MudOverlay>
+}
+@if (showAnnulationModal && stockAnnulation != null)
+{
+    <MudOverlay Visible="true" DarkBackground="true" ZIndex="9999"><MudCard Elevation="4" Style="width: 480px; padding: 20px; background-color: white;"><MudCardHeader><CardHeaderContent><MudText Typo="Typo.h6">↩ Annuler Transfert - @stockAnnulation.Name</MudText></CardHeaderContent></MudCardHeader><MudCardContent><p>🏬 Iva muri: <b>@(stockAnnulation.Depot?.Nom ?? $"Depot {stockAnnulation.DepotId}")</b></p><p>📦 Stock muri Depot: <b>@stockAnnulation.StockQuantity</b></p><p>🏭 Isubira muri: <b>Entrepot Central</b></p><p>🚚 Fournisseur: <b>@(stockAnnulation.Fournisseur?.Name ?? stockAnnulation.FournisseurName ?? $"Fournisseur {stockAnnulation.FournisseurId}")</b></p><p style="background:#fef2f2;border:1px solid #fca5a5;border-radius:6px;padding:8px;font-size:13px;">⚠ Ihite iva muri Depot, isubira muri Entrepot <b>kuri Fournisseur umwe yabizanye</b> - ntivangwa n'abandi Fournisseur.</p><label class="mt-2">Quantité à retourner (isubira muri Entrepot)</label><MudNumericField T="int" @bind-Value="annulationQuantite" Min="1" Max="@stockAnnulation.StockQuantity" /><div class="mt-2"><MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => annulationQuantite = stockAnnulation.StockQuantity">Tout retourner (@stockAnnulation.StockQuantity)</MudButton></div></MudCardContent><MudCardActions><MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmerAnnulationTransfert">↩ Emeza - Subiza Entrepot</MudButton><MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="() => showAnnulationModal = false">Hagarika</MudButton></MudCardActions></MudCard></MudOverlay>
+}
+</div>
+@code {
+    private bool isAgentStock => (UserSession.GetEffectiveRole()?.ToLower().Contains("stock") ?? false);
+    private List<Fournisseur> fournisseursList = new();
+    private List<Vendeur> vendeursList = new();
+    private List<StockItemModel> stockList = new();
+    private List<FactureEntree> historiqueFactures = new();
+    private string serverErrorMessage = "";
+    private List<StockItemModel> previewItems = new();
+    private StockItemModel newItem = new();
+    private bool isExistingProduct = false;
+    private DateTime selectedCustomDate = DateTime.Now;
+    private int selectedVendeurId = 0;
+    private bool isPaidFully = true;
+    private bool IsAdmin => UserSession.GetEffectiveRole()?.ToLower().Contains("admin") ?? false;
+    private string paymentStatusString = "true";
+    private decimal montantPartielPaye = 0;
+    private decimal tauxUSD = 2950;
+    private decimal tauxEUR = 3200;
+    private FactureEntree? activeFactureToPrint = null;
+    private string searchProductQuery = string.Empty;
+    private bool isEditModalOpen = false;
+    private StockItemModel selectedItem = new();
+    private bool isOnline = true;
+    private bool isOfflineForced = false;
+    private int queueCount = 0;
+    private bool showSyncSuccess = false;
+    private string syncMessage = "";
+    private string fullCacheStatus = "Vide";
+    private string lastSyncFull = "-";
+    private DotNetObjectReference<Entrepot>? objRef;
+    private System.Threading.Timer? autoSyncTimer;
+    private List<Depot> depotsList = new();
+    
+    private string destinationType = "ENTREPOT";
+    private int commandeDepotId = 0;
+    private string newDepotNom = "";
+    private string newDepotCode = "";
+    private string newDepotAdresse = "";
+    private bool showTransfertModal = false;
+    private StockItemModel? stockATransferer;
+    private string transfertDestinationType = "DEPOT";
+    private int transfertDepotId = 0;
+    private int transfertQuantite = 0;
+    private IEnumerable<StockItemModel> StockFiltre { get { var q = stockList.AsEnumerable(); if (filtreDepotId == 0) q = q.Where(s => s.LocationType == "ENTREPOT" || s.DepotId == null); else if (filtreDepotId > 0) q = q.Where(s => s.LocationType == "DEPOT" && s.DepotId == filtreDepotId); return q; } }
+    private decimal totalAchatStock = 0; private decimal totalVenteStock = 0; private decimal beneficeStock = 0; private int totalQuantityStock = 0; private decimal margePourcentage = 0;
+    private void CalculerTotauxEntrepot() { var liste = StockFiltre.ToList(); if (liste == null || !liste.Any()) { totalAchatStock = 0; totalVenteStock = 0; beneficeStock = 0; totalQuantityStock = 0; margePourcentage = 0; return; } totalQuantityStock = Math.Max(0, liste.Sum(s => s.StockQuantity)); totalAchatStock = Math.Max(0, liste.Sum(s => s.StockQuantity * s.PurchasePrice)); totalVenteStock = Math.Max(0, liste.Sum(s => s.StockQuantity * s.SellingPrice)); beneficeStock = Math.Max(0, totalVenteStock - totalAchatStock); margePourcentage = Math.Max(0, totalAchatStock > 0 ? (beneficeStock / totalAchatStock * 100) : 0); }
+    private void OnFiltreDepotChanged() { CalculerTotauxEntrepot(); StateHasChanged(); }
+    private int depotEnEditionId = 0;
+    private async Task AjouterDepot() { if (string.IsNullOrWhiteSpace(newDepotNom) || string.IsNullOrWhiteSpace(newDepotCode)) { Snackbar.Add("Uzuza Nom + Code!", Severity.Warning); return; } try { using var db = DbFactory.CreateDbContext(); if (depotEnEditionId != 0) { var depotAUpdate = await db.Depots.FindAsync(depotEnEditionId); if (depotAUpdate == null) { Snackbar.Add("Depot ntabonetse!", Severity.Error); return; } if (await db.Depots.AnyAsync(d => d.Id != depotEnEditionId && d.Code.ToLower() == newDepotCode.Trim().ToLower())) { Snackbar.Add($"Code {newDepotCode.Trim().ToUpper()} isanzweho kuri depot indi!", Severity.Error); return; } depotAUpdate.Nom = newDepotNom.Trim(); depotAUpdate.Code = newDepotCode.Trim().ToUpper(); depotAUpdate.Adresse = newDepotAdresse?.Trim(); await db.SaveChangesAsync(); Snackbar.Add("✅ Depot yahinduwe!", Severity.Success); } else { if (await db.Depots.AnyAsync(d => d.Code.ToLower() == newDepotCode.Trim().ToLower())) { Snackbar.Add($"Code {newDepotCode.Trim().ToUpper()} isanzweho!", Severity.Error); return; } db.Depots.Add(new Depot { Nom = newDepotNom.Trim(), Code = newDepotCode.Trim().ToUpper(), Adresse = newDepotAdresse?.Trim() }); await db.SaveChangesAsync(); Snackbar.Add("✅ Depot yakozwe!", Severity.Success); } newDepotNom = ""; newDepotCode = ""; newDepotAdresse = ""; depotEnEditionId = 0; await LoadData(); } catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); } }
+    private void EditerDepot(Depot d) { depotEnEditionId = d.Id; newDepotNom = d.Nom; newDepotCode = d.Code; newDepotAdresse = d.Adresse ?? ""; StateHasChanged(); }
+    private void AnnulerEditionDepot() { depotEnEditionId = 0; newDepotNom = ""; newDepotCode = ""; newDepotAdresse = ""; StateHasChanged(); }
+    private async Task SupprimerDepot(int depotId) { bool? confirm = await JS.InvokeAsync<bool>("confirm", "Urashaka gusiba iyi Depot? Iki gikorwa ntigishobora gusubizwa inyuma."); if (!confirm.Value) return; try { using var db = await DbFactory.CreateDbContextAsync(); var depot = await db.Depots.FindAsync(depotId); if (depot == null) return; var stockDepot = await db.StockEntrepots.CountAsync(s => s.DepotId == depotId); var facturesDepot = await db.FacturesEntrees.CountAsync(f => f.DepotId == depotId); if (stockDepot > 0) { Snackbar.Add($"❌ Ntiwashobora gusiba: Depot ifise stock ({stockDepot} ligne(s)).", Severity.Error); return; } if (facturesDepot > 0) { Snackbar.Add($"❌ Ntiwashobora gusiba: Depot ifise factures ({facturesDepot}).", Severity.Error); return; } db.Depots.Remove(depot); await db.SaveChangesAsync(); Snackbar.Add($"✅ Depot {depot.Nom} yasibwe.", Severity.Success); await LoadData(); } catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); } }
+    private async Task VoirFactureHistorique(int factureId) { try { using var db = await DbFactory.CreateDbContextAsync(); var facture = await db.FacturesEntrees.Include(f => f.Lignes).Include(f => f.Depot).FirstOrDefaultAsync(f => f.Id == factureId); if (facture == null) { Snackbar.Add("Facture ntibonetse!", Severity.Error); return; } var vendeur = await db.Vendeurs.FindAsync(facture.VendeurId); if (vendeur != null) { facture.VendeurName = vendeur.Name; facture.VendeurNIF = vendeur.NIF; facture.VendeurAddress = vendeur.Address; facture.VendeurPhone = vendeur.Phone; facture.VendeurEmail = vendeur.Email; } foreach (var ligne in facture.Lignes) { if (string.IsNullOrWhiteSpace(ligne.FournisseurName)) { var fourn = await db.Fournisseurs.FindAsync(ligne.FournisseurId); if (fourn != null) { ligne.FournisseurName = fourn.Name; ligne.FournisseurNIF = fourn.NIF; ligne.FournisseurAddress = fourn.Address; ligne.FournisseurPhone = fourn.Phone; ligne.FournisseurEmail = fourn.Email; } } } activeFactureToPrint = facture; StateHasChanged(); } catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); } }
+    private void OuvrirTransfert(StockItemModel s) { stockATransferer = s; transfertDestinationType = "DEPOT"; transfertDepotId = 0; transfertQuantite = 1; showTransfertModal = true; }
+    private bool _isTransferring = false;
+private int filtreDepotId = -1;
+private string rechercheStock = "";
+private async Task ConfirmerTransfert()
+{
+    if (_isTransferring) return;
+    if (stockATransferer == null) return;
+    if (transfertDestinationType == "DEPOT" && transfertDepotId == 0) { Snackbar.Add("Hitamo Depot!", Severity.Warning); return; }
+    if (transfertQuantite <= 0 || transfertQuantite > stockATransferer.StockQuantity) { Snackbar.Add("Quantité ntikwiye!", Severity.Error); return; }
+    if (transfertDestinationType == "DEPOT" && stockATransferer.LocationType == "DEPOT" && stockATransferer.DepotId == transfertDepotId) { Snackbar.Add("Ntushobora kohereza muri Depot imwe yari irimwo! Hitamo Depot itandukanye.", Severity.Warning); return; }
+    if (transfertDestinationType == "ENTREPOT" && stockATransferer.LocationType == "ENTREPOT" && stockATransferer.DepotId == null) { Snackbar.Add("Produit isanzwe iri muri Entrepot!", Severity.Warning); return; }
+
+    _isTransferring = true;
+    try
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var src = await db.StockEntrepots.FindAsync(stockATransferer.Id);
+        if (src == null) return;
+        if (transfertQuantite > src.StockQuantity) { Snackbar.Add($"❌ Quantité ({transfertQuantite}) kurenza Stock ihari muri DB ({src.StockQuantity})!", Severity.Error); return; }
+
+        src.StockQuantity -= transfertQuantite;
+        if (src.StockQuantity < 0) src.StockQuantity = 0;
+
+        var destLocation = transfertDestinationType;
+        int? destDepotId = transfertDestinationType == "DEPOT" ? transfertDepotId : null;
+
+        var dst = await db.StockEntrepots.FirstOrDefaultAsync(s => s.Name.ToLower() == src.Name.ToLower() && s.LocationType == destLocation && s.DepotId == destDepotId && s.FournisseurId == src.FournisseurId);
+        if (dst == null)
+        {
+            db.StockEntrepots.Add(new StockItemModel { Name = src.Name, Category = src.Category ?? "Général", StockQuantity = transfertQuantite, PurchasePrice = src.PurchasePrice, SellingPrice = src.SellingPrice, QteAlerte = src.QteAlerte, FournisseurId = src.FournisseurId, LocationType = destLocation, DepotId = destDepotId });
+        }
+        else dst.StockQuantity += transfertQuantite;
+
+        var srcNom = src.LocationType == "DEPOT" ? $"Depot {src.DepotId}" : "Entrepot";
+        var dstNom = destLocation == "DEPOT" ? $"Depot {destDepotId}" : "Entrepot";
+        db.StockHistoriques.Add(new StockHistorique { TypeAction = "Transfert", FournisseurName = src.FournisseurName ?? "", ProductName = src.Name, Category = src.Category ?? "Général", Quantity = transfertQuantite, PurchasePrice = src.PurchasePrice, SellingPrice = src.SellingPrice, Description = $"Transfert {transfertQuantite} x {src.Name} {srcNom} -> {dstNom} na {currentVerifierName}", DateAction = DateTime.Now });
+        await db.SaveChangesAsync();
+
+        // ✅ FINAL — hindura source + destination muri stockList gusa, nta LoadData(), nta actualisation, nta loading
+        stockATransferer.StockQuantity = src.StockQuantity;
+
+        var destLocal = stockList.FirstOrDefault(s => s.Name.ToLower() == src.Name.ToLower() && s.LocationType == destLocation && s.DepotId == destDepotId && s.FournisseurId == src.FournisseurId);
+        if (destLocal != null)
+        {
+            destLocal.StockQuantity += transfertQuantite;
+        }
+        else
+        {
+            stockList.Add(new StockItemModel { Name = src.Name, Category = src.Category ?? "Général", StockQuantity = transfertQuantite, PurchasePrice = src.PurchasePrice, SellingPrice = src.SellingPrice, QteAlerte = src.QteAlerte, FournisseurId = src.FournisseurId, LocationType = destLocation, DepotId = destDepotId });
+        }
+
+        CalculerTotauxEntrepot(); // 🆕 GUSA — subiza totaux, nta reload
+
+        showTransfertModal = false;
+        Snackbar.Add("✅ Transfert yakozwe!", Severity.Success);
+        StateHasChanged();
+    }
+    catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); }
+    finally { _isTransferring = false; }
+}
+    private bool showAnnulationModal = false; private StockItemModel? stockAnnulation; private int annulationQuantite = 0;
+    private void OuvrirAnnulationTransfert(StockItemModel s) { stockAnnulation = s; annulationQuantite = s.StockQuantity; showAnnulationModal = true; }
+    private async Task ConfirmerAnnulationTransfert() { if (stockAnnulation == null) return; if (annulationQuantite <= 0 || annulationQuantite > stockAnnulation.StockQuantity) { Snackbar.Add("Quantité ntikwiye!", Severity.Error); return; } try { using var db = await DbFactory.CreateDbContextAsync(); var srcDepot = await db.StockEntrepots.FindAsync(stockAnnulation.Id); if (srcDepot == null) return; if (srcDepot.LocationType != "DEPOT") { Snackbar.Add("Iyi stock ntiri muri Depot!", Severity.Warning); return; } if (annulationQuantite > srcDepot.StockQuantity) { Snackbar.Add($"❌ Quantité ({annulationQuantite}) kurenza Stock ihari muri Depot ({srcDepot.StockQuantity})!", Severity.Error); return; } srcDepot.StockQuantity -= annulationQuantite; if (srcDepot.StockQuantity < 0) srcDepot.StockQuantity = 0; var dstEntrepot = await db.StockEntrepots.FirstOrDefaultAsync(s => s.Name.ToLower() == srcDepot.Name.ToLower() && s.LocationType == "ENTREPOT" && s.DepotId == null && s.FournisseurId == srcDepot.FournisseurId); if (dstEntrepot == null) { db.StockEntrepots.Add(new StockItemModel { Name = srcDepot.Name, Category = srcDepot.Category ?? "Général", StockQuantity = annulationQuantite, PurchasePrice = srcDepot.PurchasePrice, SellingPrice = srcDepot.SellingPrice, QteAlerte = srcDepot.QteAlerte, FournisseurId = srcDepot.FournisseurId, LocationType = "ENTREPOT", DepotId = null }); } else dstEntrepot.StockQuantity += annulationQuantite; var depotNom = depotsList.FirstOrDefault(d => d.Id == srcDepot.DepotId)?.Nom ?? $"Depot {srcDepot.DepotId}"; var fournNom = srcDepot.Fournisseur?.Name ?? srcDepot.FournisseurName ?? ""; db.StockHistoriques.Add(new StockHistorique { TypeAction = "Annulation Transfert Depot -> Entrepot", FournisseurName = fournNom, ProductName = srcDepot.Name, Category = srcDepot.Category ?? "Général", Quantity = annulationQuantite, PurchasePrice = srcDepot.PurchasePrice, SellingPrice = srcDepot.SellingPrice, Description = $"Annulation: {annulationQuantite} x {srcDepot.Name} iva muri {depotNom} isubira muri Entrepot - Fournisseur {fournNom} na {currentVerifierName}", DateAction = DateTime.Now }); await db.SaveChangesAsync(); showAnnulationModal = false; Snackbar.Add($"✅ Annulé! {annulationQuantite} x {srcDepot.Name} isubiye muri Entrepot.", Severity.Success); await LoadData(); } catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); } }
+    private async Task SaveEntrepotPreview() { try { await SetLocalAsync("entrepot_preview_v2", previewItems); await SetLocalAsync("entrepot_vendeur", selectedVendeurId); await SetLocalAsync("entrepot_date", selectedCustomDate); await SetLocalAsync("entrepot_pay", new { isPaid = isPaidFully, montant = montantPartielPaye, status = paymentStatusString }); } catch{} }
+    private async Task LoadEntrepotPreview() { try { var cached = await GetLocalAsync<List<StockItemModel>>("entrepot_preview_v2"); if (cached != null && cached.Any()) { previewItems = cached; try { var vend = await GetLocalAsync<int>("entrepot_vendeur"); if (vend != 0) selectedVendeurId = vend; var d = await GetLocalAsync<DateTime>("entrepot_date"); if (d != default) selectedCustomDate = d; var pay = await GetLocalAsync<JsonElement>("entrepot_pay"); if (pay.ValueKind != JsonValueKind.Undefined) { if (pay.TryGetProperty("isPaid", out var ip)) isPaidFully = ip.GetBoolean(); if (pay.TryGetProperty("montant", out var m)) montantPartielPaye = m.GetDecimal(); if (pay.TryGetProperty("status", out var s)) paymentStatusString = s.GetString() ?? "true"; } } catch{} StateHasChanged(); } } catch{} }
+    private async Task ClearEntrepotPreview() { previewItems.Clear(); await RemoveLocalAsync("entrepot_preview_v2"); await RemoveLocalAsync("entrepot_vendeur"); await RemoveLocalAsync("entrepot_date"); await RemoveLocalAsync("entrepot_pay"); }
+    private async Task<T?> GetLocalAsync<T>(string key){ try{ var json = await JS.InvokeAsync<string>("localStorage.getItem", key); if(string.IsNullOrEmpty(json)) return default; return JsonSerializer.Deserialize<T>(json); } catch{ return default; } }
+    private async Task SetLocalAsync<T>(string key, T value){ var json = JsonSerializer.Serialize(value); await JS.InvokeVoidAsync("localStorage.setItem", key, json); }
+    private async Task RemoveLocalAsync(string key){ await JS.InvokeVoidAsync("localStorage.removeItem", key); }
+    public class FactureOfflineQueue{ public List<StockItemModel> Items { get; set; } = new(); public int VendeurId { get; set; } public bool IsPaidFully { get; set; } public decimal MontantPartiel { get; set; } public DateTime DateCreation { get; set; } public string VendeurName { get; set; } = ""; public string DestinationType { get; set; } = "ENTREPOT"; public int? DepotId { get; set; } }
+    private IEnumerable<StockItemModel> FilteredStockList { get { var query = stockList.AsEnumerable(); if (!string.IsNullOrWhiteSpace(searchProductQuery)) { query = query.Where(s => s.Name.Contains(searchProductQuery, StringComparison.OrdinalIgnoreCase)); return query; } return query.Take(5); } }
+        private IEnumerable<StockItemModel> StockFiltreAffiche
+{
+    get
+    {
+        var q = StockFiltre;
+        if (!string.IsNullOrWhiteSpace(rechercheStock))
+        {
+            q = q.Where(s => (s.Name ?? "").Contains(rechercheStock, StringComparison.OrdinalIgnoreCase)
+                          || (s.Category ?? "").Contains(rechercheStock, StringComparison.OrdinalIgnoreCase));
+        }
+        return q;
+    }
+}
+    private string currentVerifierName { get { try { return UserSession?.FullName ?? UserSession?.Username ?? "Admin"; } catch { return "Admin"; } } }
+    private void ToggleOfflineMode(bool offline){ isOfflineForced = offline; isOnline = !offline; Snackbar.Add(offline? "📴 OFFLINE FORCÉ" : "🟢 ONLINE", offline? Severity.Warning : Severity.Success); StateHasChanged(); }
+    private void OpenEditModal(StockItemModel item){ if (isAgentStock) return; selectedItem = new StockItemModel { Id = item.Id, Name = item.Name, Category = item.Category, StockQuantity = item.StockQuantity, PurchasePrice = item.PurchasePrice, SellingPrice = item.SellingPrice, FournisseurId = item.FournisseurId, QteAlerte = item.QteAlerte }; isEditModalOpen = true; }
+    private void CloseEditModal() { isEditModalOpen = false; }
+    private async void SaveEditedItem() { if (isAgentStock) return; if (selectedItem.StockQuantity <= 0){ Snackbar.Add("Quantité > 0!", Severity.Error); return; } if (selectedItem.PurchasePrice <= 0){ Snackbar.Add("Prix d'achat > 0!", Severity.Error); return; } if (selectedItem.SellingPrice <= 0){ Snackbar.Add("Prix de vente > 0!", Severity.Error); return; } if (selectedItem.QteAlerte <= 0){ Snackbar.Add("Qté d'alerte > 0!", Severity.Error); return; } if (selectedItem.SellingPrice <= selectedItem.PurchasePrice){ Snackbar.Add($"Vente ({selectedItem.SellingPrice} FBU) doit être > Achat ({selectedItem.PurchasePrice} FBU)!", Severity.Error); return; } try { string currentUserName = !string.IsNullOrEmpty(UserSession.FullName) ? UserSession.FullName : (!string.IsNullOrEmpty(UserSession.Username) ? UserSession.Username : "Admin"); using var db = await DbFactory.CreateDbContextAsync(); var itemToUpdate = await db.StockEntrepots.FindAsync(selectedItem.Id); if (itemToUpdate != null) { var fournisseurObj = await db.Fournisseurs.FindAsync(selectedItem.FournisseurId); string fournisseurNameStr = fournisseurObj?.Name ?? "N/A"; itemToUpdate.Name = selectedItem.Name; itemToUpdate.Category = selectedItem.Category; itemToUpdate.StockQuantity = selectedItem.StockQuantity; itemToUpdate.PurchasePrice = selectedItem.PurchasePrice; itemToUpdate.SellingPrice = selectedItem.SellingPrice; itemToUpdate.FournisseurId = selectedItem.FournisseurId; itemToUpdate.QteAlerte = selectedItem.QteAlerte; db.StockEntrepots.Update(itemToUpdate); db.StockHistoriques.Add(new StockHistorique { TypeAction = "Modification (Update Stock)", FournisseurName = fournisseurNameStr, ProductName = itemToUpdate.Name, Category = itemToUpdate.Category ?? "N/A", Quantity = itemToUpdate.StockQuantity, PurchasePrice = itemToUpdate.PurchasePrice, SellingPrice = itemToUpdate.SellingPrice, Description = $"Igicuruzwa '{itemToUpdate.Name}' cyavuguruwe na {currentUserName}", DateAction = DateTime.Now }); await db.SaveChangesAsync(); Snackbar.Add("Amakuru yahinduwe neza!", Severity.Success); isEditModalOpen = false; await LoadData(); } } catch (Exception ex) { Snackbar.Add($"Ikibazo: {ex.Message}", Severity.Error); } }
+    protected override async Task OnInitializedAsync() { await LoadData(); await LoadEntrepotPreview(); selectedCustomDate = DateTime.Now; try{ objRef = DotNetObjectReference.Create(this); await JS.InvokeVoidAsync("registerOnlineCallback", objRef); try{ isOnline = await JS.InvokeAsync<bool>("isOnline"); }catch{ isOnline = true; } var q = await GetLocalAsync<List<FactureOfflineQueue>>("queue_factures"); queueCount = q?.Count ?? 0; var cache = await JS.InvokeAsync<string>("localStorage.getItem", "JACKSON_FULL_CACHE"); fullCacheStatus = string.IsNullOrEmpty(cache) ? "Vide" : "OK"; lastSyncFull = await JS.InvokeAsync<string>("localStorage.getItem", "LAST_SYNC") ?? "-"; autoSyncTimer = new System.Threading.Timer(async _ => await AutoSyncCheck(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5)); } catch{} }
+    private bool _isLoadingData = false; // 🆕 GUSA — kugira LoadData ntisubire kwinjiramo 2x
+
+private async Task LoadData(bool fullReload = true) // 🆕 GUSA — parametre 1 gusa
+{
+    if (_isLoadingData) return; // 🆕 GUSA — niba iriko irakura data, garuka, nta loading ya 2
+    _isLoadingData = true;
+    try
+    {
+        using var db = DbFactory.CreateDbContext();
+
+        // ✅ FULL RELOAD gusa igihe page ifungutse bwa mbere
+        if (fullReload)
+        {
+            fournisseursList = await db.Fournisseurs.AsNoTracking().ToListAsync();
+            depotsList = await db.Depots.AsNoTracking().OrderBy(d => d.Nom).ToListAsync();
+            vendeursList = await db.Vendeurs.AsNoTracking().ToListAsync();
+            historiqueFactures = await db.FacturesEntrees.Include(f => f.Lignes).Include(f => f.Depot).AsNoTracking().OrderByDescending(f => f.Id).Take(20).ToListAsync();
+
+            if (vendeursList != null && vendeursList.Any() && selectedVendeurId == 0)
+                selectedVendeurId = vendeursList.First().Id;
+        }
+
+        // ✅ BURI GIHE — stock gusa (niyo ihinduka muri Transfert)
+        stockList = await db.StockEntrepots.Include(s => s.Fournisseur).Include(s => s.Depot).AsNoTracking().ToListAsync();
+
+        CalculerTotauxEntrepot();
+
+        // ✅ Cache — gusa kuri full reload, si kuri Transfert (nta gutegereza)
+        if (fullReload)
+        {
+            try { await SetLocalAsync("cache_stock", stockList); await SetLocalAsync("cache_fournisseurs", fournisseursList); await SetLocalAsync("cache_vendeurs", vendeursList); } catch { }
+        }
+    }
+    catch (Exception ex)
+    {
+        try
+        {
+            var cachedS = await GetLocalAsync<List<StockItemModel>>("cache_stock");
+            var cachedF = await GetLocalAsync<List<Fournisseur>>("cache_fournisseurs");
+            var cachedV = await GetLocalAsync<List<Vendeur>>("cache_vendeurs");
+            if (cachedS != null) stockList = cachedS;
+            if (cachedF != null) fournisseursList = cachedF;
+            if (cachedV != null) vendeursList = cachedV;
+            CalculerTotauxEntrepot();
+        }
+        catch { }
+        Snackbar.Add($"Ikibazo: {ex.Message}", Severity.Error);
+    }
+    finally { _isLoadingData = false; } // 🆕 GUSA
+}
+    private string downloadMessage = ""; private bool downloadSuccess = false; private bool showDownloadAlert = false;
+    private async Task DownloadAllFullData() { downloadMessage = ""; showDownloadAlert = false; Snackbar.Add("⏳ Téléchargement en cours...", Severity.Info); try { using var db = DbFactory.CreateDbContext(); var f = await db.Fournisseurs.AsNoTracking().Take(500).ToListAsync(); var s = await db.StockEntrepots.AsNoTracking().Take(500).ToListAsync(); var v = await db.Vendeurs.AsNoTracking().Take(100).ToListAsync(); var c = await db.Clients.AsNoTracking().Take(500).ToListAsync(); var dep = await db.Depots.AsNoTracking().ToListAsync(); var payload = new { fournisseurs = f, stockEntrepot = s, vendeurs = v, clients = c, depots = dep, downloadDate = DateTime.Now.ToString("o"), countF = f.Count, countS = s.Count, countV = v.Count }; bool ok = false; try { ok = await JS.InvokeAsync<bool>("JacksonFullOffline.downloadAll", payload); } catch { try { await JS.InvokeVoidAsync("eval", $"localStorage.setItem('JACKSON_FULL_CACHE', JSON.stringify({{count:{f.Count+s.Count+v.Count}}}))"); ok = true; } catch { ok = false; } } if(ok) { fullCacheStatus = $"OK - {f.Count} Fourn / {s.Count} Stock / {v.Count} Vend / {dep.Count} Depots"; lastSyncFull = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"); downloadSuccess = true; downloadMessage = $"✅ TÉLÉCHARGEMENT RÉUSSI! {f.Count} Fournisseurs, {s.Count} Stock, {v.Count} Vendeurs, {dep.Count} Depots téléchargés. Ushobora kujya OFFLINE nonaha!"; showDownloadAlert = true; showSyncSuccess = false; await JS.InvokeVoidAsync("localStorage.setItem", "LAST_SYNC", DateTime.Now.ToString("o")); await JS.InvokeVoidAsync("localStorage.setItem", "LAST_FULL_DOWNLOAD", DateTime.Now.ToString("o")); Snackbar.Add(downloadMessage, Severity.Success); } else { fullCacheStatus = "❌ ECHEC"; downloadSuccess = false; downloadMessage = "❌ TÉLÉCHARGEMENT ÉCHOUÉ! Re-essayez. Vérifiez connexion internet."; showDownloadAlert = true; Snackbar.Add(downloadMessage, Severity.Error); } StateHasChanged(); if(downloadSuccess) { await Task.Delay(8000); showDownloadAlert = false; StateHasChanged(); } } catch(Exception ex) { fullCacheStatus = "❌ ERREUR"; downloadSuccess = false; downloadMessage = $"❌ ERREUR TÉLÉCHARGEMENT: {ex.Message}"; showDownloadAlert = true; Snackbar.Add(downloadMessage, Severity.Error); StateHasChanged(); } }
+    private async Task RefreshOfflineStats(){ try{ var q = await GetLocalAsync<List<FactureOfflineQueue>>("queue_factures"); queueCount = q?.Count ?? 0; StateHasChanged(); }catch{} }
+    private async Task OnProductTypeChanged(bool isExistant){ isExistingProduct = isExistant; newItem.Name = string.Empty; newItem.Category = string.Empty; searchProductQuery = string.Empty; if (isExistingProduct) { using var context = DbFactory.CreateDbContext(); stockList = await context.StockEntrepots.Include(s => s.Fournisseur).Include(s => s.Depot).AsNoTracking().ToListAsync(); CalculerTotauxEntrepot(); } StateHasChanged(); }
+    private void OnPaymentStatusChanged(ChangeEventArgs e) { paymentStatusString = e.Value?.ToString() ?? "true"; if (bool.TryParse(paymentStatusString, out var result)) { isPaidFully = result; if (isPaidFully) montantPartielPaye = 0; } StateHasChanged(); }
+    private void OnSelectExistingProductChange(ChangeEventArgs e){ var selectedName = e.Value?.ToString(); if (string.IsNullOrWhiteSpace(selectedName)) return; var prod = stockList.FirstOrDefault(s => s.Name.Equals(selectedName.Trim(), StringComparison.OrdinalIgnoreCase)); if (prod != null) { newItem.Name = prod.Name; newItem.Category = prod.Category; newItem.PurchasePrice = prod.PurchasePrice; newItem.SellingPrice = prod.SellingPrice; newItem.QteAlerte = prod.QteAlerte; } }
+    private void AddPreviewItem() { if (newItem.FournisseurId <= 0) { Snackbar.Add("Banza uhitemo Fournisseur!", Severity.Warning); return; } if (previewItems.Any() && previewItems.Any(x => x.FournisseurId != newItem.FournisseurId)) { Snackbar.Add("Ntibyemewe kuvanga Fournisseur!", Severity.Error); return; } if (string.IsNullOrWhiteSpace(newItem.Name)) { Snackbar.Add("Uzuza izina ry'igicuruzwa!", Severity.Warning); return; } if (newItem.StockQuantity <= 0){ Snackbar.Add("Quantité > 0!", Severity.Error); return; } if (newItem.PurchasePrice <= 0){ Snackbar.Add("Prix d'achat > 0!", Severity.Error); return; } if (newItem.SellingPrice <= 0){ Snackbar.Add("Prix de vente > 0!", Severity.Error); return; } if (newItem.QteAlerte <= 0){ Snackbar.Add("Qté d'alerte > 0!", Severity.Error); return; } if (newItem.SellingPrice <= newItem.PurchasePrice){ Snackbar.Add($"Vente ({newItem.SellingPrice} FBU) doit être > Achat ({newItem.PurchasePrice} FBU)!", Severity.Error); return; } previewItems.Add(new StockItemModel { Name = newItem.Name.Trim(), Category = newItem.Category?.Trim() ?? "", FournisseurId = newItem.FournisseurId, StockQuantity = newItem.StockQuantity, PurchasePrice = newItem.PurchasePrice, SellingPrice = newItem.SellingPrice, QteAlerte = newItem.QteAlerte }); int savedFournisseurId = newItem.FournisseurId; newItem = new StockItemModel { FournisseurId = savedFournisseurId }; isExistingProduct = false; }
+    private async Task ValiderAvecOfflineSupport() { if (selectedVendeurId == 0){ Snackbar.Add("❌ Hitamo Vendeur!", Severity.Error); return; } if (!previewItems.Any()){ Snackbar.Add("❌ Nta produits muri Preview!", Severity.Error); return; } if (destinationType == "DEPOT" && commandeDepotId == 0){ Snackbar.Add("Hitamo Depot!", Severity.Warning); return; } var totalCheck = previewItems.Sum(x => x.StockQuantity * x.PurchasePrice); if (!isPaidFully) { if (montantPartielPaye <= 0) { serverErrorMessage = "❌ Amafaranga yishyuwe agomba kuba > 0!"; Snackbar.Add(serverErrorMessage, Severity.Error); StateHasChanged(); return; } if (montantPartielPaye > totalCheck) { serverErrorMessage = $"❌ Montant payé ({montantPartielPaye:N0} FBU) ntishobora kurenga Total ({totalCheck:N0} FBU)!"; Snackbar.Add(serverErrorMessage, Severity.Error); StateHasChanged(); return; } } if(isOfflineForced) { var queue = await GetLocalAsync<List<FactureOfflineQueue>>("queue_factures") ?? new(); queue.Add(new FactureOfflineQueue{ Items = new List<StockItemModel>(previewItems), VendeurId = selectedVendeurId, IsPaidFully = isPaidFully, MontantPartiel = montantPartielPaye, DateCreation = selectedCustomDate, VendeurName = vendeursList.FirstOrDefault(v=>v.Id==selectedVendeurId)?.Name ?? "Vendeur", DestinationType = destinationType, DepotId = destinationType == "DEPOT" ? commandeDepotId : null }); await SetLocalAsync("queue_factures", queue); queueCount = queue.Count; Snackbar.Add($"📴 OFFLINE: {queueCount} facture(s) en local!", Severity.Warning); await ClearEntrepotPreview(); montantPartielPaye = 0; StateHasChanged(); return; } await ValiderEtEntrerEnEntrepot(); }
+    private async Task ValiderEtEntrerEnEntrepot() { serverErrorMessage = ""; if (selectedVendeurId == 0) { serverErrorMessage = "❌ Nyamuneka hitamo Vendeur!"; Snackbar.Add(serverErrorMessage, Severity.Error); StateHasChanged(); return; } if (!previewItems.Any()) { serverErrorMessage = "❌ Nta bicuruzwa muri Preview!"; Snackbar.Add(serverErrorMessage, Severity.Error); StateHasChanged(); return; } if (destinationType == "DEPOT" && commandeDepotId == 0) { serverErrorMessage = "❌ Hitamo Depot!"; Snackbar.Add(serverErrorMessage, Severity.Error); StateHasChanged(); return; } var totalCheck = previewItems.Sum(x => x.StockQuantity * x.PurchasePrice); foreach (var p in previewItems) { if (p.StockQuantity <= 0) { serverErrorMessage = $"❌ {p.Name}: Quantité > 0!"; Snackbar.Add(serverErrorMessage, Severity.Error); return; } if (p.PurchasePrice <= 0) { serverErrorMessage = $"❌ {p.Name}: Prix achat > 0!"; Snackbar.Add(serverErrorMessage, Severity.Error); return; } if (p.SellingPrice <= 0) { serverErrorMessage = $"❌ {p.Name}: Prix vente > 0!"; Snackbar.Add(serverErrorMessage, Severity.Error); return; } if (p.SellingPrice <= p.PurchasePrice) { serverErrorMessage = $"❌ {p.Name}: Vente ({p.SellingPrice:N0}) > Achat ({p.PurchasePrice:N0})!"; Snackbar.Add(serverErrorMessage, Severity.Error); return; } } if (!isPaidFully) { if (montantPartielPaye <= 0) { serverErrorMessage = "❌ Montant payé doit être > 0!"; Snackbar.Add(serverErrorMessage, Severity.Error); StateHasChanged(); return; } if (montantPartielPaye > totalCheck) { serverErrorMessage = $"❌ ERREUR: Montant payé ({montantPartielPaye:N0} FBU) > Total ({totalCheck:N0} FBU)!"; Snackbar.Add(serverErrorMessage, Severity.Error); StateHasChanged(); return; } } try { using var db = await DbFactory.CreateDbContextAsync(); var vendeur = await db.Vendeurs.FindAsync(selectedVendeurId); if (vendeur == null) { serverErrorMessage = "❌ Vendeur ntabonetse!"; Snackbar.Add(serverErrorMessage, Severity.Error); return; } decimal totalMontant = totalCheck; decimal montantPaye = isPaidFully ? totalMontant : montantPartielPaye; string numeroFactureGenere = "FAC-ENT-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"); var facture = new FactureEntree { NumeroFacture = numeroFactureGenere, DateFacture = selectedCustomDate, VendeurId = vendeur.Id, VendeurName = vendeur.Name, TotalMontantFBU = totalMontant, MontantPaye = montantPaye, ResteAPayer = Math.Max(0, totalMontant - montantPaye), DestinationType = destinationType, DepotId = destinationType == "DEPOT" ? commandeDepotId : null, Lignes = new List<LigneFactureEntree>() }; foreach(var p in previewItems) { facture.Lignes.Add(new LigneFactureEntree { ProductName = p.Name, FournisseurId = p.FournisseurId, Quantity = p.StockQuantity, PurchasePrice = p.PurchasePrice, SellingPrice = p.SellingPrice, Category = p.Category ?? "" }); var existingStock = await db.StockEntrepots.FirstOrDefaultAsync(s => s.Name.ToLower() == p.Name.ToLower() && s.FournisseurId == p.FournisseurId && s.LocationType == destinationType && (destinationType == "DEPOT" ? s.DepotId == commandeDepotId : s.DepotId == null)); if (existingStock != null) { existingStock.StockQuantity += p.StockQuantity; existingStock.PurchasePrice = p.PurchasePrice; existingStock.SellingPrice = p.SellingPrice; existingStock.QteAlerte = p.QteAlerte; } else { db.StockEntrepots.Add(new StockItemModel { Name = p.Name, Category = p.Category ?? "Général", StockQuantity = p.StockQuantity, PurchasePrice = p.PurchasePrice, SellingPrice = p.SellingPrice, QteAlerte = p.QteAlerte, FournisseurId = p.FournisseurId, LocationType = destinationType, DepotId = destinationType == "DEPOT" ? commandeDepotId : null }); } } db.FacturesEntrees.Add(facture); await db.SaveChangesAsync(); activeFactureToPrint = facture; Snackbar.Add($"✅ Facture {numeroFactureGenere} créée! Payé: {montantPaye:N0}/{totalMontant:N0} FBU", Severity.Success); previewItems.Clear(); montantPartielPaye = 0; await LoadData(); StateHasChanged(); } catch (Exception ex) { serverErrorMessage = $"❌ Erreur: {ex.InnerException?.Message ?? ex.Message}"; Snackbar.Add(serverErrorMessage, Severity.Error); StateHasChanged(); await ClearEntrepotPreview(); } }
+    private async Task ImprimerFacture() { try { await JSRuntime.InvokeVoidAsync("window.print"); } catch (Exception ex) { Snackbar.Add($"Erreur print: {ex.Message}", Severity.Error); } }
+    private async Task AnnulerFacture(int factureId) { using var db = await DbFactory.CreateDbContextAsync(); var facture = await db.FacturesEntrees.Include(f => f.Lignes).FirstOrDefaultAsync(f => f.Id == factureId); if (facture == null || facture.IsCancelled) return; bool? confirm = await JS.InvokeAsync<bool>("confirm", $"Urashaka guhagarika facture {facture.NumeroFacture}? "); if (!confirm.Value) return; using var transaction = await db.Database.BeginTransactionAsync(); try { var dest = string.IsNullOrWhiteSpace(facture.DestinationType) ? "ENTREPOT" : facture.DestinationType; foreach (var ligne in facture.Lignes) { var stock = await db.StockEntrepots.FirstOrDefaultAsync(s => s.Name.ToLower() == ligne.ProductName.ToLower() && s.LocationType == dest && (dest == "DEPOT" ? s.DepotId == facture.DepotId : s.DepotId == null)); if (stock == null) stock = await db.StockEntrepots.FirstOrDefaultAsync(s => s.Name.ToLower() == ligne.ProductName.ToLower()); if (stock != null) { stock.StockQuantity -= ligne.Quantity; if (stock.StockQuantity < 0) stock.StockQuantity = 0; db.StockEntrepots.Update(stock); } } facture.IsCancelled = true; db.FacturesEntrees.Update(facture); await db.SaveChangesAsync(); await transaction.CommitAsync(); Snackbar.Add($"Facture {facture.NumeroFacture} yahagaritswe.", Severity.Success); await LoadData(); } catch (Exception ex) { await transaction.RollbackAsync(); Snackbar.Add($"Ikibazo: {ex.Message}", Severity.Error); } }
+    private async Task AutoSyncCheck(){ try{ bool onlineNow = await JS.InvokeAsync<bool>("isOnline"); if(onlineNow!=isOnline){ isOnline=onlineNow; await InvokeAsync(StateHasChanged); } if(onlineNow){ var q = await GetLocalAsync<List<FactureOfflineQueue>>("queue_factures"); if(q!=null && q.Any()) await InvokeAsync(async()=> await SyncNow()); } } catch{} }
+    [JSInvokable] public async Task OnOnline(){ isOnline=true; await SyncNow(); }
+    [JSInvokable] public void OnOffline(){ isOnline=false; StateHasChanged(); }
+    private async Task SyncNow(){ var queue = await GetLocalAsync<List<FactureOfflineQueue>>("queue_factures"); if(queue==null || !queue.Any()){ Snackbar.Add("ℹ Nta facture en attente!", Severity.Info); return; } if(!isOnline){ Snackbar.Add("🔴 Oya Internet - Sync ntabwo ishoboka!", Severity.Error); return; } int synced=0; try{ await using var db = await DbFactory.CreateDbContextAsync(); foreach(var q in queue.ToList()){ var vendeur = await db.Vendeurs.FindAsync(q.VendeurId); var total = q.Items.Sum(x=>x.StockQuantity*x.PurchasePrice); var destSync = string.IsNullOrWhiteSpace(q.DestinationType) ? "ENTREPOT" : q.DestinationType; var depotSync = destSync == "DEPOT" ? q.DepotId : null; var facture = new FactureEntree{ NumeroFacture=$"ENT-SYNC-{DateTime.Now:yyyyMMddHHmmssfff}-{synced}", DateFacture=q.DateCreation, VendeurId=q.VendeurId, VendeurName=vendeur?.Name??q.VendeurName, VendeurNIF=vendeur?.NIF??"", VendeurAddress=vendeur?.Address??"", VendeurPhone=vendeur?.Phone??"", VendeurEmail=vendeur?.Email??"", TotalMontantFBU=total, MontantPaye=q.IsPaidFully?total:q.MontantPartiel, ResteAPayer=q.IsPaidFully?0:Math.Max(0,total-q.MontantPartiel), IsCancelled=false, CreatedByUserName=currentVerifierName, DestinationType=destSync, DepotId=depotSync, Lignes=new List<LigneFactureEntree>() }; foreach(var item in q.Items){ if(item.SellingPrice <= item.PurchasePrice) item.SellingPrice = item.PurchasePrice + 100; var existing = await db.StockEntrepots.FirstOrDefaultAsync(s=>s.Name.ToLower()==item.Name.ToLower() && s.FournisseurId==item.FournisseurId && s.LocationType==destSync && (destSync=="DEPOT" ? s.DepotId==depotSync : s.DepotId==null)); if(existing!=null) { existing.StockQuantity+=item.StockQuantity; existing.PurchasePrice=item.PurchasePrice; existing.SellingPrice=item.SellingPrice; } else db.StockEntrepots.Add(new StockItemModel{ Name=item.Name, Category=item.Category??"Général", FournisseurId=item.FournisseurId, StockQuantity=item.StockQuantity, PurchasePrice=item.PurchasePrice, SellingPrice=item.SellingPrice, QteAlerte=item.QteAlerte>0?item.QteAlerte:1, LocationType=destSync, DepotId=depotSync }); var f = await db.Fournisseurs.FindAsync(item.FournisseurId); facture.Lignes.Add(new LigneFactureEntree{ ProductName=item.Name, Quantity=item.StockQuantity, PurchasePrice=item.PurchasePrice, SellingPrice=item.SellingPrice, Category=item.Category??"Général", FournisseurId=item.FournisseurId, FournisseurName=f?.Name??"", FournisseurNIF=f?.NIF??"", FournisseurAddress=f?.Address??"", FournisseurPhone=f?.Phone??"", FournisseurEmail=f?.Email??"" }); } db.FacturesEntrees.Add(facture); synced++; } await db.SaveChangesAsync(); await RemoveLocalAsync("queue_factures"); try{ await JS.InvokeVoidAsync("eval", "localStorage.removeItem('queue_factures'); localStorage.removeItem('queue_factures_full'); localStorage.setItem('LAST_SYNC', new Date().toISOString());"); }catch{} queueCount=0; syncMessage=$"{synced} facture(s) synchronisée(s) avec succès vers serveur central!"; showSyncSuccess=true; fullCacheStatus = "Sync OK - Local vidée"; Snackbar.Add($"✅ SYNC RÉUSSI! {synced} facture(s) + AUTO-DELETE LocalStorage!", Severity.Success); await LoadData(); StateHasChanged(); await Task.Delay(5000); showSyncSuccess=false; StateHasChanged(); } catch(Exception ex){ Snackbar.Add($"Sync échoué: {ex.Message}", Severity.Error); } }
+    public void Dispose(){ autoSyncTimer?.Dispose(); objRef?.Dispose(); }
+    private string GetDestinationText(FactureEntree? f) { if (f == null) return "🏭 Entrepot"; if (f.DestinationType == "DEPOT") return "🏬 " + (f.Depot?.Nom ?? (f.DepotId.HasValue ? $"Depot {f.DepotId}" : "Depot")); return "🏭 Entrepot"; }
+}

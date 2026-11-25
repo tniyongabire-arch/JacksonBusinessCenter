@@ -1,0 +1,242 @@
+﻿@page "/gestion-agences"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@inject JacksonBusinessCenter.Data.AppDbContext DbContext
+@inject ISnackbar Snackbar
+@inject IJSRuntime JSRuntime
+
+<!-- Top Header Card -->
+<MudCard Elevation="3" Class="pa-4 mb-4 rounded-xl" Style="background: linear-gradient(135deg, #00b09b 0%, #96c93d 100%); color: white;">
+    <div class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-center gap-3">
+        <div class="d-flex align-center gap-3">
+            <div style="background-color: rgba(255, 255, 255, 0.2); border-radius: 12px; padding: 12px; display: flex; align-items: center; justify-content: center;">
+                <MudIcon Icon="@Icons.Material.Filled.Store" Size="Size.Large" Style="color: white;" />
+            </div>
+            <div>
+                <MudText Typo="Typo.h5" Class="font-weight-bold">Gestion des Agences</MudText>
+                <MudText Typo="Typo.body2" Style="opacity: 0.9;">Kwandika no gukurikirana amashami yose ya Jackson Business Center</MudText>
+            </div>
+        </div>
+        <MudChip T="string" Color="Color.Surface" Variant="Variant.Filled" Size="Size.Large" Class="px-4 py-2 font-weight-bold" Style="color: #00b09b;">
+            @agencesList.Count Agences
+        </MudChip>
+    </div>
+</MudCard>
+
+<MudGrid Spacing="3">
+    <!-- Left Column: Formulaire yo Kwandika Agence -->
+    <MudItem xs="12" lg="4">
+        <MudCard Elevation="2" Class="pa-4 pa-md-6 rounded-xl">
+            <div class="d-flex align-center gap-2 mb-4">
+                <MudIcon Icon="@(isEditMode ? Icons.Material.Filled.EditNote : Icons.Material.Filled.AddBusiness)" Color="Color.Primary" />
+                <MudText Typo="Typo.h6" Class="font-weight-bold" Style="color: #2b2f42;">
+                    @(isEditMode ? "Hindura Agence" : "Nshya Agence")
+                </MudText>
+            </div>
+
+            <EditForm Model="currentAgence" OnValidSubmit="SaveAgence">
+                <DataAnnotationsValidator />
+                <MudGrid Spacing="2">
+                    <MudItem xs="12">
+                        <MudTextField T="string" @bind-Value="currentAgence.Name" Label="Izina ry'Agence *" Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" RequiredError="Izina rirakenewe !" />
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        <MudTextField T="string" @bind-Value="currentAgence.Location" Label="Aho iherereye (Adresse)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        <MudTextField T="string" @bind-Value="currentAgence.Responsable" Label="Ushinzwe (Responsable)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        <MudTextField T="string" @bind-Value="currentAgence.Telephone" Label="Telefoni" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+
+                    <MudItem xs="12" Class="mt-2">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
+                                   Color="@(isEditMode ? Color.Warning : Color.Primary)"
+                                   FullWidth="true"
+                                   StartIcon="@(isEditMode ? Icons.Material.Filled.Update : Icons.Material.Filled.Save)"
+                                   Class="py-2.5 font-weight-bold">
+                            @(isEditMode ? "GUHINDURA (MODIFIER)" : "BIKA AGENCE (ENREGISTRER)")
+                        </MudButton>
+
+                        @if (isEditMode)
+                        {
+                            <MudButton Variant="Variant.Text" Color="Color.Error" FullWidth="true" Class="mt-2" OnClick="CancelEdit">
+                                Hagarika (Cancel)
+                            </MudButton>
+                        }
+                    </MudItem>
+                </MudGrid>
+            </EditForm>
+        </MudCard>
+    </MudItem>
+
+    <!-- Right Column: Urutonde rw'Agences -->
+    <MudItem xs="12" lg="8">
+        <MudCard Elevation="2" Class="pa-4 pa-md-6 rounded-xl">
+            <div class="d-flex align-center gap-2 mb-4">
+                <MudIcon Icon="@Icons.Material.Filled.ListAlt" Color="Color.Primary" />
+                <MudText Typo="Typo.h6" Class="font-weight-bold" Style="color: #2b2f42;">Urutonde rw'Amashami (Agences)</MudText>
+            </div>
+
+            <div style="border-radius: 12px; overflow: hidden; border: 1px solid #e0e0e0;">
+                <MudTable T="Agence" Items="agencesList" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Height="400px" FixedHeader="true">
+                    <HeaderContent>
+                        <MudTh Style="background-color: #f5f7fa; font-weight: bold;">Izina</MudTh>
+                        <MudTh Style="background-color: #f5f7fa; font-weight: bold;">Adresse</MudTh>
+                        <MudTh Style="background-color: #f5f7fa; font-weight: bold;">Responsable</MudTh>
+                        <MudTh Style="background-color: #f5f7fa; font-weight: bold;">Telefoni</MudTh>
+                        <MudTh Style="background-color: #f5f7fa; font-weight: bold; text-align:right">Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Izina"><b>@context.Name</b></MudTd>
+                        <MudTd DataLabel="Adresse">@(context.Location ?? "N/A")</MudTd>
+                        <MudTd DataLabel="Responsable">@(context.Responsable ?? "N/A")</MudTd>
+                        <MudTd DataLabel="Telefoni">@(context.Telephone ?? "N/A")</MudTd>
+                        <MudTd DataLabel="Actions" Style="text-align:right">
+                            <div class="d-flex justify-end gap-1">
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Info" Size="Size.Small" Title="Modifier" OnClick="() => EditAgence(context)" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" Title="Gusiba" OnClick="() => ConfirmAndDelete(context)" />
+                            </div>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </div>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private Agence currentAgence = new();
+    private List<Agence> agencesList = new();
+    private bool isEditMode = false;
+    private int editingId = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAgences();
+    }
+    private async Task LoadAgences()
+    {
+        try
+        {
+            agencesList = await DbContext.Agences.AsNoTracking().OrderByDescending(a => a.Id).ToListAsync();
+        }
+        catch
+        {
+            // Ushobora gusiga aha nta na kimwe kirimo cyangwa ugashyiramo ubutumwa bw'ikibazo nka Snackbar
+            Snackbar.Add("Habaye ikibazo mu gushaka amakuru y'amagenzi.", Severity.Error);
+        }
+    }
+
+    // Fixed catch block implementation for LoadAgences
+    private async Task LoadAgencesSafe()
+    {
+        try
+        {
+            agencesList = await DbContext.Agences.AsNoTracking().OrderByDescending(a => a.Id).ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Erreur: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task SaveAgence()
+    {
+        try
+        {
+            if (isEditMode)
+            {
+                var agenceToUpdate = await DbContext.Agences.FirstOrDefaultAsync(a => a.Id == editingId);
+                if (agenceToUpdate != null)
+                {
+                    agenceToUpdate.Name = currentAgence.Name;
+                    agenceToUpdate.Location = currentAgence.Location;
+                    agenceToUpdate.Responsable = currentAgence.Responsable;
+                    agenceToUpdate.Telephone = currentAgence.Telephone;
+
+                    DbContext.Agences.Update(agenceToUpdate);
+                    await DbContext.SaveChangesAsync();
+                    Snackbar.Add("Amakuru y'agence yahinduwe neza!", Severity.Success);
+                }
+
+                isEditMode = false;
+                editingId = 0;
+            }
+            else
+            {
+                bool exists = await DbContext.Agences.AnyAsync(a => a.Name.ToLower() == currentAgence.Name.ToLower());
+                if (exists)
+                {
+                    Snackbar.Add("Iyi agence isanzweho!", Severity.Warning);
+                    return;
+                }
+
+                DbContext.Agences.Add(currentAgence);
+                await DbContext.SaveChangesAsync();
+                Snackbar.Add("Agence yanditswe neza!", Severity.Success);
+            }
+
+            currentAgence = new();
+            await LoadAgencesSafe();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Erreur: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void EditAgence(Agence agence)
+    {
+        isEditMode = true;
+        editingId = agence.Id;
+        currentAgence = new Agence
+        {
+            Id = agence.Id,
+            Name = agence.Name,
+            Location = agence.Location,
+            Responsable = agence.Responsable,
+            Telephone = agence.Telephone
+        };
+        Snackbar.Add("Hindura amakuru y'agence ibumoso hanyuma ukande Guhindura.", Severity.Info);
+    }
+
+    private void CancelEdit()
+    {
+        isEditMode = false;
+        editingId = 0;
+        currentAgence = new();
+        Snackbar.Add("Guhindura bihagaritswe.", Severity.Normal);
+    }
+
+    private async Task ConfirmAndDelete(Agence agence)
+    {
+        bool confirmed = await JSRuntime.InvokeAsync<bool>("confirm", $"Wifuza koko gusiba agence '{agence.Name}'?");
+        if (confirmed)
+        {
+            try
+            {
+                var stocksLiees = await DbContext.AgenceStocks.Where(asStore => asStore.AgenceId == agence.Id).ToListAsync();
+                if (stocksLiees.Any())
+                {
+                    DbContext.AgenceStocks.RemoveRange(stocksLiees);
+                }
+
+                DbContext.Agences.Remove(agence);
+                await DbContext.SaveChangesAsync();
+
+                Snackbar.Add("Agence yasibwe neza!", Severity.Success);
+                await LoadAgencesSafe();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Erreur lors de la suppression: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}

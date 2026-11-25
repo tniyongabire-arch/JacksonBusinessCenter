@@ -1,0 +1,135 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="JacksonBusinessCenter.styles.css" />
+    <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+    <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <!-- ===== PWA - JACKSON BUSINESS CENTER ===== -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="apple-touch-icon" href="/jackson-icon-192.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Jackson" />
+    <ImportMap />
+    <HeadOutlet @rendermode="InteractiveServer" />
+
+    <style>
+        /* ===== FIX ULTIME - REJOIN FAILED NTIBLOCKA PAGE ===== */
+        #components-reconnect-modal {
+            display: none !important; /* HIDE BURUNDU */
+        }
+        #blazor-error-ui { display: none; }
+
+        #custom-offline-modal {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #1e293b;
+            color: white;
+            padding: 14px 18px;
+            border-radius: 12px;
+            z-index: 999999;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+        #custom-offline-modal.show { display: flex !important; }
+    </style>
+</head>
+<body>
+    <Routes @rendermode="InteractiveServer" />
+
+    <div id="blazor-error-ui">
+        Une erreur est survenue.
+        <a href="" class="reload">Recharger</a>
+        <a class="dismiss">🗙</a>
+    </div>
+
+    <!-- CUSTOM NON-BLOQUANT MODAL -->
+    <div id="custom-offline-modal">
+        <span style="font-size:12px;">⚠ Connexion perdue</span>
+        <button onclick="continuerOffline()" style="background:#22c55e; color:white; border:none; padding:6px 14px; border-radius:20px; font-size:11px; cursor:pointer; font-weight:700;">✓ Continuer Offline</button>
+        <button onclick="location.reload()" style="background:rgba(255,255,255,0.15); color:white; border:none; padding:6px 12px; border-radius:20px; font-size:11px; cursor:pointer;">↻ Reconnect</button>
+        <button onclick="this.parentElement.classList.remove('show')" style="background:none; border:none; color:#94a3b8; font-size:14px; cursor:pointer;">✕</button>
+    </div>
+
+    <script src="_framework/blazor.web.js"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <script src="js/offlineV2.js"></script>
+    <script src="js/offlineFull.js"></script>
+    <script src="js/venteOffline.js"></script>
+
+    <script>
+        // ✅ FALLBACK - Niba offlineV2.js / offlineFull.js zitatanze JacksonOffline
+        if (!window.JacksonOffline) {
+            window.JacksonOffline = {
+                onStatusChange: function (dotNetRef) {
+                    function notify() {
+                        try { dotNetRef.invokeMethodAsync('OnStatusChange', navigator.onLine); } catch (e) {}
+                    }
+                    window.addEventListener('online', notify);
+                    window.addEventListener('offline', notify);
+                    notify();
+                }
+            };
+        }
+        // Niba OfflineV2 ihari ariko JacksonOffline ibura onStatusChange, ikore alias
+        if (window.OfflineV2 && !window.JacksonOffline.onStatusChange) {
+            window.JacksonOffline = window.OfflineV2;
+        }
+
+        // ✅ Service Worker - Andikisha /vente-offline.html + /vente-offline
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
+
+        window.continuerOffline = function () {
+            localStorage.setItem('APP_MODE_VENTE', 'OFFLINE');
+            document.getElementById('custom-offline-modal').classList.remove('show');
+            // Nti-reload - Komeza kuri page imwe
+        };
+
+        // Detection OFFLINE - MutationObserver aho kuba setInterval isibira
+        const blazorModal = document.getElementById('components-reconnect-modal');
+        if (blazorModal) {
+            const observer = new MutationObserver(() => {
+                // Force hide Blazor modal toujours
+                blazorModal.style.display = 'none';
+                const veutReconnecter = blazorModal.classList.contains('components-reconnect-show')
+                    || blazorModal.classList.contains('components-reconnect-failed')
+                    || blazorModal.classList.contains('components-reconnect-rejected')
+                    || !navigator.onLine;
+                if (veutReconnecter) {
+                    document.getElementById('custom-offline-modal').classList.add('show');
+                }
+            });
+            observer.observe(blazorModal, { attributes: true, attributeFilter: ['class', 'style'] });
+        }
+
+        window.addEventListener('offline', () => {
+            document.getElementById('custom-offline-modal').classList.add('show');
+        });
+        window.addEventListener('online', () => {
+            document.getElementById('custom-offline-modal').classList.remove('show');
+            // Nti-reload automatique - umukoresha niwe ahitamo Reconnect
+            // setTimeout(()=>location.reload(), 1200);
+        });
+
+        window.offlineHelper = {
+            isOffline: () => !navigator.onLine,
+            saveLocal: (k, d) => { try { localStorage.setItem(k, JSON.stringify(d)); return true; } catch { return false; } },
+            loadLocal: (k) => { try { const d = localStorage.getItem(k); return d ? JSON.parse(d) : null; } catch { return null; } }
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+@page "/depenses"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+@using JacksonBusinessCenter.Services
+@inject UserSessionService UserSession
+
+<h3 style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); color:white; padding:14px 20px; border-radius:12px; margin-bottom:16px;">💸 DEPENSES - @(IsAdmin ? (selectedAgenceId>0 ? agences.FirstOrDefault(a=>a.Id==selectedAgenceId)?.Name?.ToUpper() : "TOUTES AGENCES") : $"AGENCE {currentAgenceName}")</h3>
+
+<div class="row g-3 mb-4">
+    @if (IsAdmin)
+    {
+        <div class="col-md-3">
+            <div class="card p-3 text-center" style="background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%); border:1.5px solid #fca5a5; border-radius:12px;">
+                <small style="color:#991b1b; font-weight:700;">RECURRENTES - Quartier Nyamugari</small>
+                <h4 style="color:#dc2626; font-weight:800;">@totalRecurrentes.ToString("N0") BIF</h4>
+                <small>Loyer + auto chaque mois</small>
+            </div>
+        </div>
+    }
+    <div class="col-md-3">
+        <div class="card p-3 text-center" style="background: linear-gradient(135deg, #fffbeb 0%, #fde68a 100%); border:1.5px solid #fcd34d; border-radius:12px;">
+            <small style="color:#92400e; font-weight:700;">DEPENSES PONCTUELLES</small>
+            <h4 style="color:#d97706; font-weight:800;">@totalPonctuelles.ToString("N0") BIF</h4>
+            <small>Du mois en cours</small>
+        </div>
+    </div>
+    @if (IsAdmin)
+    {
+        <div class="col-md-3">
+            <div class="card p-3 text-center" style="background: linear-gradient(135deg, #f0fdf4 0%, #bbf7d0 100%); border:1.5px solid #86efac; border-radius:12px;">
+                <small style="color:#14532d; font-weight:700;">BENEFICE BRUT</small>
+                <h4 style="color:#16a34a; font-weight:800;">@beneficeBrut.ToString("N0") BIF</h4>
+                <small>Ventes - Achats</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3 text-center" style="background: linear-gradient(135deg, #eff6ff 0%, #bfdbfe 100%); border:1.5px solid #93c5fd; border-radius:12px;">
+                <small style="color:#1e3a8a; font-weight:700;">BENEFICE NET</small>
+                <h4 style="color:#1e40af; font-weight:800;">@beneficeNet.ToString("N0") BIF</h4>
+                <small>Après depenses auto</small>
+            </div>
+        </div>
+    }
+</div>
+<div class="card p-3 shadow-sm mb-3" style="border-radius:12px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
+        <strong style="color:#991b1b;">➕ AJOUTER DEPENSE - @(selectedAgenceId>0 ? agences.FirstOrDefault(a=>a.Id==selectedAgenceId)?.Name : "TOUTES")</strong>
+        <span class="badge bg-danger">@depenses.Count depenses</span>
+    </div>
+    <div class="row g-3">
+       <div class="col-md-2">
+            <label class="form-label fw-bold" style="font-size:11px;">TYPE</label>
+            <select class="form-control" @bind="newType" style="height:42px; border-radius:10px; border:1.5px solid #fecaca;">
+                <option value="@TypeDepense.PONCTUEL">Ponctuel (du jour)</option>
+                @if (IsAdmin) { <option value="@TypeDepense.MENSUEL_RECCURENT">Mensuel Récurrent (loyer)</option> }
+            </select>
+        </div>
+        @if (IsAdmin)
+        {
+        <div class="col-md-2">
+            <label class="form-label fw-bold" style="font-size:11px;">AGENCE FILTRE</label>
+            <select class="form-control" @bind="selectedAgenceId" @bind:after="OnAgenceChanged" style="height:42px; border-radius:10px;">
+                <option value="0">-- Toutes Agences --</option>
+                @foreach (var a in agences) { <option value="@a.Id">@a.Name</option> }
+            </select>
+        </div>
+        }
+        <div class="col-md-3">
+            <label class="form-label fw-bold" style="font-size:11px;">DESCRIPTION</label>
+            <input type="text" class="form-control" @bind="newDescription" placeholder="Loyer, Electricité..." style="height:42px; border-radius:10px;" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label fw-bold" style="font-size:11px;">MONTANT BIF</label>
+            <input type="number" class="form-control fw-bold" @bind="newMontant" min="0" style="height:42px; border-radius:10px; border:1.5px solid #fca5a5;" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label fw-bold" style="font-size:11px;">&nbsp;</label>
+            <button class="btn btn-danger w-100 fw-bold" @onclick="AjouterDepense" style="height:42px; border-radius:10px;">💸 Ajouter Depense</button>
+        </div>
+    </div>
+    @if (newType == TypeDepense.MENSUEL_RECCURENT)
+    {
+        <div class="alert alert-warning mt-3 py-2" style="font-size:12px;">⚠ <strong>RECURRENT:</strong> Sera déduite AUTOMATIQUEMENT chaque mois!</div>
+    }
+</div>
+
+<div class="card p-3 shadow-sm" style="border-radius:12px;">
+    <h5>📋 Historique - @(selectedAgenceId>0 ? agences.FirstOrDefault(a=>a.Id==selectedAgenceId)?.Name : (IsAdmin ? "Toutes agences" : "Agence yiwe gusa")) (@depenses.Count)</h5>
+    <table class="table table-hover table-striped">
+        <thead style="background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%);"><tr><th>Type</th><th>Agence</th><th>Description</th><th>Montant</th><th>Date</th><th>Recurrent?</th><th>Action</th></tr></thead>
+        <tbody>
+            @foreach (var d in depenses.OrderByDescending(x=>x.DateDepense).Take(100))
+            {
+                <tr>
+                    <td><span class="badge @(d.Type==TypeDepense.MENSUEL_RECCURENT ? "bg-danger" : "bg-warning text-dark")">@d.Type</span></td>
+                    <td><span class="badge bg-secondary">@d.Agence?.Name</span></td>
+                    <td><strong>@d.Description</strong></td>
+                    <td><span class="text-danger fw-bold">@d.Montant.ToString("N0") BIF</span></td>
+                    <td>@d.DateDepense.ToString("dd/MM/yyyy")</td>
+                    <td>@(d.EstRecurrent ? "✅ Oui" : "❌ Non")</td>
+                    <td>
+                        @if (d.EstRecurrent) { <button class="btn btn-sm @(d.Actif ? "btn-success" : "btn-secondary")" @onclick="()=>ToggleActif(d)">@(d.Actif ? "Actif" : "Inactif")</button> }
+                        <button class="btn btn-sm btn-danger ms-1" @onclick="()=>SupprimerDepense(d)">🗑</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private bool IsAdmin => UserSession.GetEffectiveRole()?.ToLower().Contains("admin") ?? false;
+    private int currentAgenceId = 0;
+    private string currentAgenceName = "";
+    private List<Agence> agences = new();
+    private List<Depense> depenses = new();
+    private TypeDepense newType = TypeDepense.PONCTUEL;
+    private int selectedAgenceId = 0;
+    private string newDescription = "";
+    private decimal newMontant = 0;
+    private decimal totalRecurrentes = 0;
+    private decimal totalPonctuelles = 0;
+    private decimal beneficeBrut = 0;
+    private decimal beneficeNet = 0;
+
+    protected override async Task OnInitializedAsync(){ await LoadData(); await CalculerBeneficeAuto(); }
+
+    private async Task OnAgenceChanged()
+    {
+        await LoadData();
+        await CalculerBeneficeAuto();
+        StateHasChanged();
+    }
+
+    private async Task LoadData()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+        agences = await context.Agences.ToListAsync();
+        if (IsAdmin)
+        {
+            if(selectedAgenceId>0)
+            {
+                depenses = await context.Depenses.Include(d=>d.Agence).Where(d=>d.AgenceId==selectedAgenceId).OrderByDescending(d=>d.DateDepense).ToListAsync();
+                currentAgenceName = agences.FirstOrDefault(a=>a.Id==selectedAgenceId)?.Name ?? "Agence";
+                currentAgenceId = selectedAgenceId;
+            }
+            else
+            {
+                depenses = await context.Depenses.Include(d=>d.Agence).OrderByDescending(d=>d.DateDepense).ToListAsync();
+                currentAgenceName = "TOUTES";
+            }
+        }
+        else
+        {
+            currentAgenceId = UserSession.AgenceId>0 ? UserSession.AgenceId : 0;
+            if (currentAgenceId==0){ var au = await context.Utilisateurs.FirstOrDefaultAsync(u=>u.Username==UserSession.Username); if(au!=null) currentAgenceId=au.AgenceId; }
+            if (currentAgenceId==0){ var fa = await context.Agences.FirstOrDefaultAsync(); if(fa!=null) currentAgenceId=fa.Id; }
+            depenses = await context.Depenses.Include(d=>d.Agence).Where(d=>d.AgenceId==currentAgenceId).OrderByDescending(d=>d.DateDepense).ToListAsync();
+            currentAgenceName = agences.FirstOrDefault(a=>a.Id==currentAgenceId)?.Name ?? "Agence";
+            selectedAgenceId = currentAgenceId;
+        }
+    }
+
+    private async Task CalculerBeneficeAuto()
+    {
+        try
+        {
+            using var context = await DbFactory.CreateDbContextAsync();
+            int agId = IsAdmin && selectedAgenceId>0 ? selectedAgenceId : currentAgenceId;
+            if (agId==0){ var fa = await context.Agences.FirstOrDefaultAsync(); if(fa!=null) agId=fa.Id; else return; }
+            var debut = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+            var fin = debut.AddMonths(1);
+            var tv = await context.Factures.Where(f=>f.DateFacture>=debut && f.DateFacture<fin && f.AgenceId==agId).SumAsync(f=>(decimal?)f.TotalMontant) ?? 0;
+            var tr = await context.Depenses.Where(d=>d.EstRecurrent && d.Actif && d.AgenceId==agId).SumAsync(d=>(decimal?)d.Montant) ?? 0;
+            var tp = await context.Depenses.Where(d=>!d.EstRecurrent && d.DateDepense>=debut && d.DateDepense<fin && d.AgenceId==agId).SumAsync(d=>(decimal?)d.Montant) ?? 0;
+            totalRecurrentes=tr; totalPonctuelles=tp; beneficeBrut=tv; beneficeNet=tv-tr-tp;
+        }catch{}
+    }
+
+    private async Task AjouterDepense()
+    {
+        if (string.IsNullOrWhiteSpace(newDescription) || newMontant<=0){ Snackbar.Add("Description et Montant requis!", Severity.Warning); return; }
+        if (newType==TypeDepense.MENSUEL_RECCURENT && !IsAdmin){ Snackbar.Add("❌ Seul Admin!", Severity.Error); return; }
+        using var context = await DbFactory.CreateDbContextAsync();
+        int agId = IsAdmin ? selectedAgenceId : currentAgenceId;
+        if (agId==0){ var fa = await context.Agences.FirstOrDefaultAsync(); if(fa!=null) agId=fa.Id; else{ Snackbar.Add("Agence requis!", Severity.Warning); return; } }
+        var depense = new Depense{ AgenceId=agId, Type=newType, Description=newDescription, Montant=newMontant, DateDepense=DateTime.Now, EstRecurrent=newType==TypeDepense.MENSUEL_RECCURENT, Actif=true, CreatedBy=UserSession.Username ?? "Admin", Mois=DateTime.Now.Month, Annee=DateTime.Now.Year };
+        context.Depenses.Add(depense); await context.SaveChangesAsync();
+        try{ var hist = new DepenseHistorique{ DepenseId=depense.Id, AgenceId=agId, Action="CREATE", Type=newType, Description=newDescription, Montant=newMontant, CreatedBy=UserSession.Username ?? "Admin", NewValue=newDescription+" - "+newMontant.ToString("N0"), DateAction=DateTime.Now, Details="CREATE" }; context.DepenseHistoriques.Add(hist); await context.SaveChangesAsync(); }catch{}
+        Snackbar.Add($"✅ Ajoutée!", Severity.Success); newDescription=""; newMontant=0; await LoadData(); await CalculerBeneficeAuto();
+    }
+
+    private async Task ToggleActif(Depense d){ using var context = await DbFactory.CreateDbContextAsync(); var dep = await context.Depenses.FindAsync(d.Id); if(dep!=null){ dep.Actif=!dep.Actif; await context.SaveChangesAsync(); await LoadData(); await CalculerBeneficeAuto(); } }
+
+    private async Task SupprimerDepense(Depense d)
+    {
+        try
+        {
+            using var context = await DbFactory.CreateDbContextAsync();
+            try{ var old = await context.DepenseHistoriques.Where(h=>h.DepenseId==d.Id).ToListAsync(); if(old.Any()){ context.DepenseHistoriques.RemoveRange(old); await context.SaveChangesAsync(); } }catch{}
+            var dep = await context.Depenses.FindAsync(d.Id);
+            if(dep!=null){ context.Depenses.Remove(dep); await context.SaveChangesAsync(); Snackbar.Add($"✅ Supprimée!", Severity.Success); }
+            await LoadData(); await CalculerBeneficeAuto();
+        }catch(Exception ex){ Snackbar.Add($"❌ {ex.InnerException?.Message ?? ex.Message}", Severity.Error); }
+    }
+}
