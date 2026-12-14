@@ -143,6 +143,10 @@
                         @foreach (var a in agences) { <option value="@a.Id">@a.Name</option> }
                     </select>
                 </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-bold" style="font-size:11px; color:#14532d; letter-spacing:0.5px; margin-bottom:6px;">📅 DATE YA VENTE</label>
+                    <input type="date" class="form-control fw-bold" @bind="dateSaisie" style="height:42px; font-size:13px; border-radius:10px; border:1.5px solid #bbf7d0; background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);" />
+                </div>
             </div>
             <div class="row g-4" style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 30%, #f0fdf4 100%); border:1.5px solid #bbf7d0; border-radius:12px; padding:12px; margin:0;">
                 <div class="col-md-5">
@@ -160,6 +164,32 @@
                                     }
                                 </div>
                             }
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-12 mt-2">
+                    <div style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border:1.5px dashed #f59e0b; border-radius:12px; padding:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                            <strong style="color:#92400e; font-size:12px;">➕ PRODUIT NSHASHA — Itari muri Stock / Entrepot</strong>
+                            <span class="badge bg-warning text-dark" style="font-size:10px;">Iyandikwa muri Stock ako kanya, igahita idandazwa</span>
+                        </div>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold" style="font-size:11px;">IZINA RY'IGICURUZWA</label>
+                                <input type="text" class="form-control" @bind="nouveauNom" placeholder="Ex: Savon, Sucre, ..." style="height:42px; border-radius:10px; border:1.5px solid #fcd34d;" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-bold" style="font-size:11px;">QUANTITÉ</label>
+                                <input type="number" class="form-control fw-bold" @bind="nouveauQuantite" min="1" style="height:42px; border-radius:10px; text-align:center;" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-bold" style="font-size:11px;">PRIX VENTE</label>
+                                <input type="number" class="form-control fw-bold" @bind="nouveauPrixVente" min="0" style="height:42px; border-radius:10px; border:1.5px solid #22c55e;" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-bold" style="font-size:11px;">&nbsp;</label>
+                                <button class="btn btn-warning w-100 fw-bold" @onclick="AjouterProduitNshasha" style="height:42px; border-radius:10px;">➕ Ongeramwo kuri Facture</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -212,13 +242,13 @@
             </div>
             <div class="d-flex justify-content-between align-items-center mt-3 p-2 border-top">
                 <div><h6 class="mb-0">Total: @totalCart.ToString("N0") BIF</h6>@if(detteClientTotal > 0){ <small class="text-danger fw-bold">Dette ancienne: @detteClientTotal.ToString("N0") | Total à payer: @((detteClientTotal + totalCart).ToString("N0")) BIF</small><br/> }@if(isDette){ <small class="text-muted">Payé: @montantPartielPaye.ToString("N0") | Dette: @montantDetteRestant.ToString("N0")</small> }</div>
-                <div class="d-flex gap-2">@if(isEditingMode){ <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="AnnulerModification">❌ Annuler - Guheba Modification</MudButton> }<MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ConfirmerVente">@(appMode=="OFFLINE" ? $"💾 Bika OFFLINE ({cart.Count})" : (isDette ? $"💳 Valider (Payé {montantPartielPaye:N0} / Dette {montantDetteRestant:N0})" : "Kwemeza Facture CASH"))</MudButton></div>
+                <div class="d-flex gap-2">@if(isEditingMode){ <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="AnnulerModification">❌ Annuler - Guheba Modification</MudButton> }<MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Large" FullWidth="true" OnClick="ConfirmerVente" Style="height:60px;font-size:20px;font-weight:900;padding:0 28px;border-radius:14px;box-shadow:0 6px 18px rgba(22,163,74,.45);letter-spacing:.3px;">@(appMode=="OFFLINE" ? $"💾 Bika OFFLINE ({cart.Count})" : (isDette ? $"💳 Valider (Payé {montantPartielPaye:N0} / Dette {montantDetteRestant:N0})" : "Kwemeza Facture CASH"))</MudButton></div>
             </div>
         </div>
     </div>
 </div>
 }
-@if (!isUser)
+@if (!isUser && !isIdeni)
 {
 <div class="col-md-10">
     <div class="card p-3 shadow-sm" style="border-radius:12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08);">
@@ -263,6 +293,9 @@
     private bool afficherListeClients = false;
     private string rechercheProduit = "";
     private bool afficherListeProduits = false;
+    private string nouveauNom = "";
+    private decimal nouveauPrixVente = 0;
+    private int nouveauQuantite = 1;
     private IEnumerable<dynamic> ProduitsFiltres => string.IsNullOrWhiteSpace(rechercheProduit) ? FilteredProductSelectStocks.Take(50).Cast<dynamic>() : FilteredProductSelectStocks.Where(p => ((string)p.ProductName ?? "").Contains(rechercheProduit, StringComparison.OrdinalIgnoreCase)).Cast<dynamic>();
     private void OnRechercheProduitInput() { afficherListeProduits = true; }
     private async Task ChoisirProduit(dynamic p) { rechercheProduit = (string)p.ProductName ?? ""; afficherListeProduits = false; await OnProductSelected(new ChangeEventArgs { Value = p.Id.ToString() }); rechercheProduit = ""; }
@@ -285,6 +318,7 @@
     private string selectedClientAddress = string.Empty;
     private string selectedClientPhone = string.Empty;
     private DateTime printTime = DateTime.Now;
+    private DateTime dateSaisie = DateTime.Today;
     private decimal totalPayeAmount = 0;
     private decimal totalDetteAmount = 0;
     private string appMode = "ONLINE";
@@ -297,7 +331,23 @@
     private Facture? factureToDelete = null;
     private string messageDelete = "";
     private int factureIdToDelete = 0;
-    private async Task OnClientChanged(ChangeEventArgs e) { if (int.TryParse(e.Value?.ToString(), out int id)) { selectedClientId = id; await LoadDetteClient(); await SauverPanier(); StateHasChanged(); } }
+    private async Task OnClientChanged(ChangeEventArgs e)
+{
+    if (int.TryParse(e.Value?.ToString(), out int id))
+    {
+        selectedClientId = id;
+        var cli = clients.FirstOrDefault(c => c.Id == id);
+        if (cli != null && cli.AgenceId > 0)
+        {
+            selectedAgenceId = cli.AgenceId;
+            await using var db2 = await DbFactory.CreateDbContextAsync();
+            agenceStocks = await db2.AgenceStocks.Where(s => s.AgenceId == selectedAgenceId).ToListAsync();
+        }
+        await LoadDetteClient();
+        await SauverPanier();
+        StateHasChanged();
+    }
+}
     private decimal GetResteDette(Facture f) { decimal reste = f.TotalMontant; if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Dette:")) { try { var part = f.QrCodeData.Split("Dette:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal d)) reste = d; } catch { } } return reste; }
     private decimal GetPayeFacture(Facture f) { decimal paye = 0; if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Paye:")) { try { var part = f.QrCodeData.Split("Paye:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal p)) paye = p; } catch { } } if (paye == 0 && !string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.StartsWith("SYNC:")) paye = f.TotalMontant - GetResteDette(f); return paye; }
     private async Task LoadDetteClient() { detteClientTotal = 0; if (selectedClientId == 0) return; try { await using var db = await DbFactory.CreateDbContextAsync(); var facturesDette = await db.Factures.Where(f => f.ClientId == selectedClientId && f.EstDette).ToListAsync(); foreach (var f in facturesDette) detteClientTotal += GetResteDette(f); } catch { detteClientTotal = 0; } }
@@ -327,6 +377,47 @@
     private async Task LoadInitialDataAsync() { using var context = await DbFactory.CreateDbContextAsync(); try { int effAgenceId = await GetEffectiveAgenceIdAsync(context); if (IsAdmin) { clients = await context.Clients.ToListAsync(); agences = await context.Agences.ToListAsync(); if (agences.Any() && selectedAgenceId == 0) { selectedAgenceId = agences.First().Id; agenceStocks = await context.AgenceStocks.Where(s => s.AgenceId == selectedAgenceId).ToListAsync(); } } else if (effAgenceId > 0) { clients = await context.Clients.Where(c => c.AgenceId == effAgenceId).ToListAsync(); agences = await context.Agences.Where(a => a.Id == effAgenceId).ToListAsync(); selectedAgenceId = effAgenceId; agenceStocks = await context.AgenceStocks.Where(s => s.AgenceId == effAgenceId).ToListAsync(); } else { var authState = await AuthStateProvider.GetAuthenticationStateAsync(); var idName = authState.User.Identity?.Name ?? UserSession.Username ?? ""; if (!string.IsNullOrWhiteSpace(idName)) { var u = await context.Utilisateurs.AsNoTracking().FirstOrDefaultAsync(x => x.Username.ToLower() == idName.ToLower()); if (u != null && u.AgenceId > 0) { clients = await context.Clients.Where(c => c.AgenceId == u.AgenceId).ToListAsync(); agences = await context.Agences.Where(a => a.Id == u.AgenceId).ToListAsync(); selectedAgenceId = u.AgenceId; agenceStocks = await context.AgenceStocks.Where(s => s.AgenceId == u.AgenceId).ToListAsync(); } } } StateHasChanged(); } catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); } }
     private async Task OnAgenceChanged() { using var context = await DbFactory.CreateDbContextAsync(); int effAgenceId = await GetEffectiveAgenceIdAsync(context); if (!IsAdmin && effAgenceId > 0) { selectedAgenceId = effAgenceId; } cart.Clear(); await EffacerPanier(); agenceStocks.Clear(); searchTerm = string.Empty; productSearchTerm = string.Empty; if (selectedAgenceId == 0) return; try { agenceStocks = await context.AgenceStocks.Where(s => s.AgenceId == selectedAgenceId).ToListAsync(); StateHasChanged(); } catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); } }
     private async Task OnProductSelected(ChangeEventArgs e) { if (e.Value == null || string.IsNullOrEmpty(e.Value.ToString())) return; if (int.TryParse(e.Value.ToString(), out int productId)) { var item = agenceStocks.FirstOrDefault(s => s.Id == productId); if (item == null) return; if (item.Quantity <= 0) { Snackbar.Add("Stock 0!", Severity.Warning); return; } var existing = cart.FirstOrDefault(c => c.AgenceStockId == item.Id); if (existing != null) { int limite = isEditingMode ? existing.MaxQuantity : item.Quantity; if (existing.Quantite < limite) { existing.Quantite++; await SauverPanier(); StateHasChanged(); } else { Snackbar.Add("Stock insuffisant!", Severity.Warning); } return; } cart.Add(new CartItem { AgenceStockId = item.Id, ProductName = item.ProductName, Quantite = 1, MaxQuantity = item.Quantity, MinPrice = item.PurchasePrice, PrixVente = 0 }); await SauverPanier(); StateHasChanged(); } }
+    private async Task AjouterProduitNshasha()
+    {
+        if (selectedAgenceId == 0) { Snackbar.Add("Hitamo Agence ubanze!", Severity.Warning); return; }
+        if (string.IsNullOrWhiteSpace(nouveauNom)) { Snackbar.Add("Andika izina ry'igicuruzwa!", Severity.Warning); return; }
+        if (nouveauPrixVente <= 0) { Snackbar.Add("Shyiramo Prix Vente!", Severity.Warning); return; }
+        if (nouveauQuantite < 1) nouveauQuantite = 1;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var nouveauStock = new AgenceStock
+            {
+                AgenceId = selectedAgenceId,
+                ProductName = nouveauNom.Trim(),
+                Quantity = nouveauQuantite,
+                PurchasePrice = 0,
+                Category = "HORS-STOCK"
+            };
+            db.AgenceStocks.Add(nouveauStock);
+            await db.SaveChangesAsync();
+            agenceStocks.Add(nouveauStock);
+            cart.Add(new CartItem
+            {
+                AgenceStockId = nouveauStock.Id,
+                ProductName = nouveauStock.ProductName,
+                Quantite = nouveauQuantite,
+                MaxQuantity = nouveauStock.Quantity,
+                MinPrice = nouveauStock.PurchasePrice,
+                PrixVente = nouveauPrixVente
+            });
+            await SauverPanier();
+            Snackbar.Add($"✅ {nouveauNom} yongewe kuri Facture!", Severity.Success);
+            nouveauNom = "";
+            nouveauPrixVente = 0;
+            nouveauQuantite = 1;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"❌ {ex.Message}", Severity.Error);
+        }
+    }
     private async Task RemoveItem(CartItem item) { cart.Remove(item); await SauverPanier(); StateHasChanged(); }
     private async Task OnQuantiteChanged(CartItem item, ChangeEventArgs e) { if(int.TryParse(e.Value?.ToString(), out int q)) { item.Quantite = q; ValidateQuantity(item); await SauverPanier(); StateHasChanged(); } }
     private async Task OnPrixChanged(CartItem item, ChangeEventArgs e) { if (decimal.TryParse(e.Value?.ToString(), out decimal val)) { item.PrixVente = val; await SauverPanier(); StateHasChanged(); } }
@@ -342,9 +433,133 @@
         if (isDette && montantPartielPaye < 0) { Snackbar.Add("Montant payé ntiwoba mubi!", Severity.Warning); return; }
         if (isDette && montantPartielPaye > totalCart) { Snackbar.Add($"Montant payé ({montantPartielPaye:N0}) ntirenze total ({totalCart:N0})!", Severity.Warning); return; }
         if (isEditingMode && appMode == "OFFLINE") { Snackbar.Add("⚠ Modification ikorwa ONLINE gusa! Hindura ONLINE ubanze, hanyuma usubiremo Modifier.", Severity.Warning); return; }
-        if(appMode == "OFFLINE") { try { decimal totalMontantOff = cart.Sum(x => x.Quantite * x.PrixVente); await LoadDetteAnciennePourFacture(selectedClientId, 0); var offlineFacture = new FactureOfflineSync { NumeroFacture = $"FAC-OFF-{DateTime.Now:yyyyMMdd-HHmmss}-{new Random().Next(10,99)}", ClientId = selectedClientId, AgenceId = selectedAgenceId, EstDette = isDette && (totalMontantOff - montantPartielPaye) > 0, TotalMontant = totalMontantOff, CartItems = new List<CartItem>(cart), CreatedBy = currentUserName, QrCodeData = $"{modePaiement}|Paye:{montantPartielPaye}|Dette:{totalMontantOff - montantPartielPaye}|OFFLINE", DateCreation = DateTime.Now }; var queueJson = await JS.InvokeAsync<string>("localStorage.getItem", "queue_ventes_v2") ?? "[]"; var queue = new List<FactureOfflineSync>(); if(!string.IsNullOrEmpty(queueJson) && queueJson != "[]" && queueJson != "null") queue = JsonSerializer.Deserialize<List<FactureOfflineSync>>(queueJson) ?? new(); queue.Add(offlineFacture); await JS.InvokeVoidAsync("localStorage.setItem", "queue_ventes_v2", JsonSerializer.Serialize(queue)); pendingCount = queue.Count; cacheStatus = $"{pendingCount} en attente"; generatedFacture = new Facture { NumeroFacture = offlineFacture.NumeroFacture, ClientId = selectedClientId, AgenceId = selectedAgenceId, TotalMontant = totalMontantOff, EstDette = offlineFacture.EstDette, DateFacture = DateTime.Now }; generatedItems = cart.Select(c => new PrintItemModel { ProductName = c.ProductName, Quantity = c.Quantite, UnitPrice = c.PrixVente, TotalPrice = c.Quantite * c.PrixVente }).ToList(); totalPayeAmount = isDette ? montantPartielPaye : totalMontantOff; totalDetteAmount = isDette ? (totalMontantOff - montantPartielPaye) : 0; selectedClientName = clients.FirstOrDefault(c=>c.Id==selectedClientId)?.Name ?? "Client"; printTime = DateTime.Now; showPrintModal = true; Snackbar.Add($"💾 OFFLINE BIKANZWE: {offlineFacture.NumeroFacture} - {totalMontantOff:N0} FBU - Itegerezwa SYNC!", Severity.Warning); cart.Clear(); montantPartielPaye = 0; await EffacerPanier(); StateHasChanged(); return; } catch(Exception ex){ Snackbar.Add($"OFFLINE Error: {ex.Message}", Severity.Error); return; } }
-        try{ using var context = await DbFactory.CreateDbContextAsync(); if(isEditingMode && editingFactureId >0) { using var transaction = await context.Database.BeginTransactionAsync(); try { var existingFacture = await context.Factures.Include(f=>f.FactureItems).FirstOrDefaultAsync(f=>f.Id==editingFactureId); if(existingFacture == null){ Snackbar.Add("Facture ntibonetse", Severity.Error); return; } var oldItems = existingFacture.FactureItems.ToList(); foreach(var oldItem in oldItems) { var oldStock = await context.AgenceStocks.FindAsync(oldItem.AgenceStockId); if(oldStock != null) oldStock.Quantity += oldItem.Quantite; } await context.SaveChangesAsync(); context.FactureItems.RemoveRange(oldItems); await context.SaveChangesAsync(); decimal newTotal = cart.Sum(x=> x.Quantite * x.PrixVente); existingFacture.TotalMontant = newTotal; existingFacture.EstDette = isDette && (newTotal - montantPartielPaye) > 0; existingFacture.ClientId = selectedClientId; existingFacture.AgenceId = selectedAgenceId; existingFacture.DateFacture = DateTime.Now; existingFacture.QrCodeData = $"{modePaiement}|Paye:{montantPartielPaye}|Dette:{newTotal - montantPartielPaye}"; context.Factures.Update(existingFacture); await context.SaveChangesAsync(); generatedItems.Clear(); foreach (var c in cart.ToList()) { var fItem = new FactureItem { FactureId = existingFacture.Id, AgenceStockId = c.AgenceStockId, Quantite = c.Quantite, PrixDeVente = c.PrixVente }; context.FactureItems.Add(fItem); var stockItem = await context.AgenceStocks.FindAsync(c.AgenceStockId); if (stockItem != null) { stockItem.Quantity -= c.Quantite; if(stockItem.Quantity <0) stockItem.Quantity=0; generatedItems.Add(new PrintItemModel{ ProductName = stockItem.ProductName, Quantity = c.Quantite, UnitPrice = c.PrixVente, TotalPrice = c.Quantite*c.PrixVente }); } } await context.SaveChangesAsync(); await transaction.CommitAsync(); generatedFacture = existingFacture; totalPayeAmount = isDette ? montantPartielPaye : newTotal; totalDetteAmount = isDette ? (newTotal - montantPartielPaye) : 0; await LoadDetteAnciennePourFacture(existingFacture.ClientId, existingFacture.Id); printTime = DateTime.Now; showPrintModal = true; Snackbar.Add($"✅ MODIFIÉ: {existingFacture.NumeroFacture}!", Severity.Success); isEditingMode = false; editingFactureId = 0; cart.Clear(); montantPartielPaye = 0; detteClientTotal = 0; await EffacerPanier(); await LoadFacturesAsync(); StateHasChanged(); return; } catch(Exception ex) { await transaction.RollbackAsync(); Snackbar.Add($"❌ Modification échoué: {ex.Message}", Severity.Error); return; } } string numeroFacture; int nextNumber = 1; var lastFactureByNumero = await context.Factures.OrderByDescending(f => f.Id).Select(f => f.NumeroFacture).FirstOrDefaultAsync(); if(!string.IsNullOrEmpty(lastFactureByNumero)) { try { var parts = lastFactureByNumero.Split('-'); if(parts.Length >= 2) { string lastNumStr = parts[parts.Length-1]; if(lastNumStr.Length == 2 && int.TryParse(lastNumStr, out _)) lastNumStr = parts[parts.Length-2]; if(int.TryParse(lastNumStr, out int lastNum)) nextNumber = lastNum + 1; else nextNumber = await context.Factures.CountAsync() + 1; } } catch { nextNumber = await context.Factures.CountAsync() + 1; } } else nextNumber = 1; int attempt = 0; do { numeroFacture = $"FAC-{DateTime.Now:yyyy}-{nextNumber + attempt:D4}"; attempt++; if(attempt > 1000) break; } while (await context.Factures.AnyAsync(f => f.NumeroFacture == numeroFacture)); decimal totalMontant2 = cart.Sum(x => x.Quantite * x.PrixVente); totalPayeAmount = isDette ? montantPartielPaye : totalMontant2; totalDetteAmount = isDette ? (totalMontant2 - montantPartielPaye) : 0; await LoadDetteAnciennePourFacture(selectedClientId, 0); var facture = new Facture { NumeroFacture = numeroFacture, ClientId = selectedClientId, AgenceId = selectedAgenceId, EstDette = isDette && (totalMontant2 - montantPartielPaye) > 0, TotalMontant = totalMontant2, CreatedBy = currentUserName, DateFacture = DateTime.Now, QrCodeData = $"{modePaiement}|Paye:{montantPartielPaye}|Dette:{totalMontant2 - montantPartielPaye}" }; generatedItems.Clear(); foreach (var c in cart.ToList()) { var fItem = new FactureItem { AgenceStockId = c.AgenceStockId, Quantite = c.Quantite, PrixDeVente = c.PrixVente }; facture.FactureItems.Add(fItem); var stockItem = await context.AgenceStocks.FindAsync(c.AgenceStockId); if (stockItem != null) { stockItem.Quantity -= c.Quantite; generatedItems.Add(new PrintItemModel{ ProductName = stockItem.ProductName, Quantity = c.Quantite, UnitPrice = c.PrixVente, TotalPrice = c.Quantite*c.PrixVente }); } } context.Factures.Add(facture); await context.SaveChangesAsync(); generatedFacture = facture; printTime = DateTime.Now; showPrintModal = true; string msgDette = totalDetteAmount > 0 ? $" - Payé {totalPayeAmount:N0} / Dette {totalDetteAmount:N0}" : " - CASH"; Snackbar.Add($"✅ CRÉÉ: {numeroFacture}{msgDette}", Severity.Success); cart.Clear(); montantPartielPaye = 0; detteClientTotal = 0; selectedClientId = 0; await EffacerPanier(); await LoadFacturesAsync(); StateHasChanged(); } catch (Exception ex) { Snackbar.Add($"❌ {ex.Message}", Severity.Error); } }
-    async Task SyncManuelle(){ try{ var queueJson = await JS.InvokeAsync<string>("localStorage.getItem", "queue_ventes_v2") ?? "[]"; var queue = JsonSerializer.Deserialize<List<FactureOfflineSync>>(queueJson) ?? new(); if(!queue.Any()){ Snackbar.Add("Nta vente en attente", Severity.Warning); pendingCount=0; StateHasChanged(); return; } using var db = await DbFactory.CreateDbContextAsync(); int synced=0; foreach(var q in queue.ToList()){ try{ var lastSyncFacture = await db.Factures.OrderByDescending(f=>f.Id).Select(f=>f.NumeroFacture).FirstOrDefaultAsync(); int nextSync = await db.Factures.CountAsync() + synced + 1; if(!string.IsNullOrEmpty(lastSyncFacture)) { try { var p = lastSyncFacture.Split('-'); string s = p[p.Length-1]; if(s.Length==2) s = p[p.Length-2]; if(int.TryParse(s, out int n)) nextSync = n + 1 + synced; } catch {} } string newNumero = $"FAC-{DateTime.Now:yyyy}-{nextSync:D4}"; var facture = new Facture{ NumeroFacture = newNumero, ClientId = q.ClientId, AgenceId = q.AgenceId, EstDette = q.EstDette, TotalMontant = q.TotalMontant, CreatedBy = q.CreatedBy, DateFacture = DateTime.Now, QrCodeData = $"SYNC:{q.NumeroFacture}|{q.QrCodeData}" }; foreach(var c in q.CartItems){ facture.FactureItems.Add(new FactureItem{ AgenceStockId = c.AgenceStockId, Quantite = c.Quantite, PrixDeVente = c.PrixVente }); var stockItem = await db.AgenceStocks.FindAsync(c.AgenceStockId); if(stockItem != null){ stockItem.Quantity -= c.Quantite; if(stockItem.Quantity<0) stockItem.Quantity=0; } } db.Factures.Add(facture); synced++; }catch(Exception ex){ Console.WriteLine($"SYNC ERROR {q.NumeroFacture}: {ex.Message}"); } } await db.SaveChangesAsync(); await JS.InvokeVoidAsync("localStorage.setItem", "queue_ventes_v2", "[]"); await JS.InvokeVoidAsync("localStorage.setItem", "LAST_SYNC_VENTE", DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss")); pendingCount = 0; syncMessage = $"{synced} vente(s) synchronisées!"; showSyncSuccess = true; Snackbar.Add($"✅ {synced} factures synchronisées!", Severity.Success); await LoadFacturesAsync(); await Task.Delay(4000); showSyncSuccess = false; StateHasChanged(); }catch(Exception ex){ Snackbar.Add($"❌ Sync échoué: {ex.Message}", Severity.Error); } }
+       if(appMode == "OFFLINE") { try { decimal totalMontantOff = cart.Sum(x => x.Quantite * x.PrixVente); await LoadDetteAnciennePourFacture(selectedClientId, 0); var offlineFacture = new FactureOfflineSync { NumeroFacture = $"FAC-OFF-{dateSaisie:yyyyMMdd}-{DateTime.Now:HHmmss}-{new Random().Next(10,99)}", ClientId = selectedClientId, AgenceId = selectedAgenceId, EstDette = isDette && (totalMontantOff - montantPartielPaye) > 0, TotalMontant = totalMontantOff, CartItems = new List<CartItem>(cart), CreatedBy = currentUserName, QrCodeData = $"{modePaiement}|Paye:{montantPartielPaye}|Dette:{totalMontantOff - montantPartielPaye}|OFFLINE", DateCreation = dateSaisie }; var queueJson = await JS.InvokeAsync<string>("localStorage.getItem", "queue_ventes_v2") ?? "[]"; var queue = new List<FactureOfflineSync>(); if(!string.IsNullOrEmpty(queueJson) && queueJson != "[]" && queueJson != "null") queue = JsonSerializer.Deserialize<List<FactureOfflineSync>>(queueJson) ?? new(); queue.Add(offlineFacture); await JS.InvokeVoidAsync("localStorage.setItem", "queue_ventes_v2", JsonSerializer.Serialize(queue)); pendingCount = queue.Count; cacheStatus = $"{pendingCount} en attente"; generatedFacture = new Facture { NumeroFacture = offlineFacture.NumeroFacture, ClientId = selectedClientId, AgenceId = selectedAgenceId, TotalMontant = totalMontantOff, EstDette = offlineFacture.EstDette, DateFacture = dateSaisie }; generatedItems = cart.Select(c => new PrintItemModel { ProductName = c.ProductName, Quantity = c.Quantite, UnitPrice = c.PrixVente, TotalPrice = c.Quantite * c.PrixVente }).ToList(); totalPayeAmount = isDette ? montantPartielPaye : totalMontantOff; totalDetteAmount = isDette ? (totalMontantOff - montantPartielPaye) : 0; selectedClientName = clients.FirstOrDefault(c=>c.Id==selectedClientId)?.Name ?? "Client"; printTime = dateSaisie; showPrintModal = true; Snackbar.Add($"💾 OFFLINE BIKANZWE: {offlineFacture.NumeroFacture} - {totalMontantOff:N0} FBU - Itegerezwa SYNC!", Severity.Warning); cart.Clear(); montantPartielPaye = 0; await EffacerPanier(); StateHasChanged(); return; } catch(Exception ex){ Snackbar.Add($"OFFLINE Error: {ex.Message}", Severity.Error); return; } }
+        try{ using var context = await DbFactory.CreateDbContextAsync(); if(isEditingMode && editingFactureId >0) { using var transaction = await context.Database.BeginTransactionAsync(); try { var existingFacture = await context.Factures.Include(f=>f.FactureItems).FirstOrDefaultAsync(f=>f.Id==editingFactureId); if(existingFacture == null){ Snackbar.Add("Facture ntibonetse", Severity.Error); return; } var oldItems = existingFacture.FactureItems.ToList(); foreach(var oldItem in oldItems) { var oldStock = await context.AgenceStocks.FindAsync(oldItem.AgenceStockId); if(oldStock != null) oldStock.Quantity += oldItem.Quantite; } await context.SaveChangesAsync(); context.FactureItems.RemoveRange(oldItems); await context.SaveChangesAsync(); decimal newTotal = cart.Sum(x=> x.Quantite * x.PrixVente); existingFacture.TotalMontant = newTotal; existingFacture.EstDette = isDette && (newTotal - montantPartielPaye) > 0; existingFacture.ClientId = selectedClientId; existingFacture.AgenceId = selectedAgenceId;existingFacture.DateFacture = dateSaisie; existingFacture.QrCodeData = $"{modePaiement}|Paye:{montantPartielPaye}|Dette:{newTotal - montantPartielPaye}"; context.Factures.Update(existingFacture); await context.SaveChangesAsync(); generatedItems.Clear(); foreach (var c in cart.ToList()) { var fItem = new FactureItem { FactureId = existingFacture.Id, AgenceStockId = c.AgenceStockId, Quantite = c.Quantite, PrixDeVente = c.PrixVente }; context.FactureItems.Add(fItem); var stockItem = await context.AgenceStocks.FindAsync(c.AgenceStockId); if (stockItem != null) { stockItem.Quantity -= c.Quantite; if(stockItem.Quantity <0) stockItem.Quantity=0; generatedItems.Add(new PrintItemModel{ ProductName = stockItem.ProductName, Quantity = c.Quantite, UnitPrice = c.PrixVente, TotalPrice = c.Quantite*c.PrixVente }); } } await context.SaveChangesAsync(); await transaction.CommitAsync(); generatedFacture = existingFacture; totalPayeAmount = isDette ? montantPartielPaye : newTotal; totalDetteAmount = isDette ? (newTotal - montantPartielPaye) : 0; await LoadDetteAnciennePourFacture(existingFacture.ClientId, existingFacture.Id); printTime = dateSaisie; showPrintModal = true; Snackbar.Add($"✅ MODIFIÉ: {existingFacture.NumeroFacture}!", Severity.Success); isEditingMode = false; editingFactureId = 0; cart.Clear(); montantPartielPaye = 0; detteClientTotal = 0; await EffacerPanier(); await LoadFacturesAsync(); StateHasChanged(); return; } catch(Exception ex) { await transaction.RollbackAsync(); Snackbar.Add($"❌ Modification échoué: {ex.Message}", Severity.Error); return; } } string numeroFacture; int nextNumber = 1; var lastFactureByNumero = await context.Factures.OrderByDescending(f => f.Id).Select(f => f.NumeroFacture).FirstOrDefaultAsync(); if(!string.IsNullOrEmpty(lastFactureByNumero)) { try { var parts = lastFactureByNumero.Split('-'); if(parts.Length >= 2) { string lastNumStr = parts[parts.Length-1]; if(lastNumStr.Length == 2 && int.TryParse(lastNumStr, out _)) lastNumStr = parts[parts.Length-2]; if(int.TryParse(lastNumStr, out int lastNum)) nextNumber = lastNum + 1; else nextNumber = await context.Factures.CountAsync() + 1; } } catch { nextNumber = await context.Factures.CountAsync() + 1; } } else nextNumber = 1; int attempt = 0; do { numeroFacture = $"FAC-{dateSaisie:yyyy}-{nextNumber + attempt:D4}"; attempt++; if(attempt > 1000) break; } while (await context.Factures.AnyAsync(f => f.NumeroFacture == numeroFacture)); decimal totalMontant2 = cart.Sum(x => x.Quantite * x.PrixVente); totalPayeAmount = isDette ? montantPartielPaye : totalMontant2; totalDetteAmount = isDette ? (totalMontant2 - montantPartielPaye) : 0; await LoadDetteAnciennePourFacture(selectedClientId, 0); var facture = new Facture { NumeroFacture = numeroFacture, ClientId = selectedClientId, AgenceId = selectedAgenceId, EstDette = isDette && (totalMontant2 - montantPartielPaye) > 0, TotalMontant = totalMontant2, CreatedBy = currentUserName,DateFacture = dateSaisie, QrCodeData = $"{modePaiement}|Paye:{montantPartielPaye}|Dette:{totalMontant2 - montantPartielPaye}" }; generatedItems.Clear(); foreach (var c in cart.ToList()) { var fItem = new FactureItem { AgenceStockId = c.AgenceStockId, Quantite = c.Quantite, PrixDeVente = c.PrixVente }; facture.FactureItems.Add(fItem); var stockItem = await context.AgenceStocks.FindAsync(c.AgenceStockId); if (stockItem != null) { stockItem.Quantity -= c.Quantite; generatedItems.Add(new PrintItemModel{ ProductName = stockItem.ProductName, Quantity = c.Quantite, UnitPrice = c.PrixVente, TotalPrice = c.Quantite*c.PrixVente }); } } context.Factures.Add(facture); await context.SaveChangesAsync(); generatedFacture = facture; printTime = dateSaisie; showPrintModal = true; string msgDette = totalDetteAmount > 0 ? $" - Payé {totalPayeAmount:N0} / Dette {totalDetteAmount:N0}" : " - CASH"; Snackbar.Add($"✅ CRÉÉ: {numeroFacture}{msgDette}", Severity.Success); cart.Clear(); montantPartielPaye = 0; detteClientTotal = 0; selectedClientId = 0; await EffacerPanier(); await LoadFacturesAsync(); StateHasChanged(); } catch (Exception ex) { Snackbar.Add($"❌ {ex.Message}", Severity.Error); } }
+    private async Task SyncManuelle()
+    {
+        try
+        {
+            var queueJson = await JS.InvokeAsync<string>("localStorage.getItem", "queue_ventes_v2");
+            if (string.IsNullOrWhiteSpace(queueJson) || queueJson == "[]" || queueJson == "null")
+            {
+                syncMessage = "Nta facture offline.";
+                showSyncSuccess = true;
+                StateHasChanged();
+                return;
+            }
+            var queue = JsonSerializer.Deserialize<List<FactureOfflineSync>>(queueJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (queue == null || !queue.Any())
+            {
+                syncMessage = "Nta facture offline.";
+                showSyncSuccess = true;
+                StateHasChanged();
+                return;
+            }
+            int injiye = 0;
+            int zamaze = 0;
+            var dejaSync = new HashSet<string>();
+            await using var db = await DbFactory.CreateDbContextAsync();
+            foreach (var q in queue)
+            {
+                if (string.IsNullOrWhiteSpace(q.NumeroFacture)) continue;
+                if (!dejaSync.Add(q.NumeroFacture)) { zamaze++; continue; }
+                if (await db.Factures.AnyAsync(f => f.NumeroFacture == q.NumeroFacture)) { zamaze++; continue; }
+                DateTime dateFacture = q.DateCreation == default ? DateTime.Today : q.DateCreation;
+                var facture = new Facture
+                {
+                    NumeroFacture = q.NumeroFacture,
+                    ClientId = q.ClientId,
+                    AgenceId = q.AgenceId,
+                    DateFacture = dateFacture,
+                    EstDette = q.EstDette,
+                    TotalMontant = q.TotalMontant,
+                    QrCodeData = q.QrCodeData,
+                    CreatedBy = q.CreatedBy
+                };
+                db.Factures.Add(facture);
+                await db.SaveChangesAsync();
+                var tempVersVrai = new Dictionary<int, int>();
+                foreach (var c in q.CartItems ?? new List<CartItem>())
+                {
+                    int vraiStockId = c.AgenceStockId;
+                    bool niProduitNshasha = false;
+                    if (tempVersVrai.TryGetValue(c.AgenceStockId, out int dejaCree))
+                    {
+                        vraiStockId = dejaCree;
+                        niProduitNshasha = true;
+                    }
+                    else
+                    {
+                        var stockExistant = await db.AgenceStocks.FirstOrDefaultAsync(s => s.Id == c.AgenceStockId);
+                        if (stockExistant != null)
+                        {
+                            vraiStockId = stockExistant.Id;
+                            niProduitNshasha = false;
+                        }
+                        else
+                        {
+                            var dejaParNom = await db.AgenceStocks.FirstOrDefaultAsync(s => s.AgenceId == q.AgenceId && s.ProductName == c.ProductName);
+                            if (dejaParNom != null)
+                            {
+                                vraiStockId = dejaParNom.Id;
+                                tempVersVrai[c.AgenceStockId] = dejaParNom.Id;
+                                niProduitNshasha = true;
+                            }
+                            else
+                            {
+                                var nouveauStock = new AgenceStock
+                                {
+                                    AgenceId = q.AgenceId,
+                                    ProductName = c.ProductName,
+                                    Quantity = c.Quantite,
+                                    PurchasePrice = 0,
+                                    Category = "HORS-STOCK"
+                                };
+                                db.AgenceStocks.Add(nouveauStock);
+                                await db.SaveChangesAsync();
+                                vraiStockId = nouveauStock.Id;
+                                tempVersVrai[c.AgenceStockId] = nouveauStock.Id;
+                                niProduitNshasha = true;
+                            }
+                        }
+                    }
+                    var item = new FactureItem
+                    {
+                        FactureId = facture.Id,
+                        AgenceStockId = vraiStockId,
+                        Quantite = c.Quantite,
+                        PrixDeVente = c.PrixVente
+                    };
+                    db.FactureItems.Add(item);
+                    if (!niProduitNshasha)
+                    {
+                        var stockAGabanya = await db.AgenceStocks.FirstOrDefaultAsync(s => s.Id == vraiStockId);
+                        if (stockAGabanya != null)
+                        {
+                            stockAGabanya.Quantity -= c.Quantite;
+                            if (stockAGabanya.Quantity < 0) stockAGabanya.Quantity = 0;
+                        }
+                    }
+                }
+                await db.SaveChangesAsync();
+                injiye++;
+            }
+            await JS.InvokeVoidAsync("localStorage.removeItem", "queue_ventes_v2");
+            pendingCount = 0;
+            cacheStatus = "Vide";
+            syncMessage = $"✅ SYNC irangiye: {injiye} facture zinjiye, {zamaze} zamaze kuba muri DB.";
+            showSyncSuccess = true;
+            await LoadFacturesAsync();
+            await LoadInitialDataAsync();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            syncMessage = "❌ Erreur SYNC: " + ex.Message;
+            showSyncSuccess = true;
+            StateHasChanged();
+        }
+    }
     private void ClosePrintModal() { showPrintModal = false; generatedFacture = null; generatedItems.Clear(); StateHasChanged(); }
     private async Task PrintFacture() { try { await JS.InvokeVoidAsync("eval", "(function(){ var content = document.getElementById('printableArea').innerHTML; var win = window.open('', '_blank', 'width=900,height=800'); win.document.write('<html><head><title>FACTURE</title><link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css\"><style>body{padding:20px;background:white;}</style></head><body>'+content+'</body></html>'); win.document.close(); setTimeout(function(){ win.print(); win.close(); }, 600); })(); "); } catch (Exception ex) { Console.WriteLine($"Print: {ex.Message}"); } }
     public class CartItem { public int AgenceStockId { get; set; } public string ProductName { get; set; } = string.Empty; public int Quantite { get; set; } public int MaxQuantity { get; set; } public decimal MinPrice { get; set; } public decimal PrixVente { get; set; } }

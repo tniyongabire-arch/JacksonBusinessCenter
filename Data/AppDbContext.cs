@@ -26,6 +26,7 @@ public class AppDbContext : DbContext
 public DbSet<BeneficeMensuel> BeneficesMensuels { get; set; }
 public DbSet<DepenseHistorique> DepenseHistoriques { get; set; }
 public DbSet<Depot> Depots { get; set; }
+public DbSet<BillettageJournalier> Billettages { get; set; }
 
     // 🔥 FIX .NET 10 - Decimal zose 18,2 automatique - Nta warning
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

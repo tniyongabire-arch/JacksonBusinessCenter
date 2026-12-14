@@ -5,6 +5,7 @@
 @using JacksonBusinessCenter.Data
 @inject AppDbContext DbContext
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
 <MudCard Elevation="3" Class="pa-4 mb-4 rounded-xl" Style="background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%); color: white;">
     <div class="d-flex align-center gap-3">
@@ -31,9 +32,9 @@
             <MudTextField T="string" @bind-Value="newVendeur.NIF" Label="NIF (Numero d'Identification Fiscale)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
             <MudTextField T="string" @bind-Value="newVendeur.RC" Label="Registre de Commerce (RC)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
 
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="SaveVendeur" Class="py-2 font-weight-bold">
-                Bika Vendeur
-            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="SaveVendeur" Disabled="isSaving" Class="py-2 font-weight-bold">
+    @(isSaving ? "Turabika..." : "Bika Vendeur")
+</MudButton>
         </MudCard>
     </MudItem>
 
@@ -63,44 +64,77 @@
 </MudGrid>
 
 @code {
-    private Vendeur newVendeur = new();
+   private Vendeur newVendeur = new() { IsActive = true };
     private List<Vendeur> vendeursList = new();
+    private bool isSaving = false;
 
     protected override async Task OnInitializedAsync()
     {
         await LoadVendeurs();
     }
+private async Task LoadVendeurs()
+{
+    vendeursList = await DbContext.Vendeurs.AsNoTracking().ToListAsync();
+}
 
-    private async Task LoadVendeurs()
+private async Task SaveVendeur()
+{
+    if (string.IsNullOrWhiteSpace(newVendeur.Name))
     {
-        vendeursList = await DbContext.Vendeurs.AsNoTracking().ToListAsync();
+        Snackbar.Add("Andika izina rya Vendeur neza!", Severity.Warning);
+        return;
     }
 
-    private async Task SaveVendeur()
+    if (isSaving) return;
+    isSaving = true;
+    try
     {
-        if (string.IsNullOrWhiteSpace(newVendeur.Name))
-        {
-            Snackbar.Add("Andika izina rya Vendeur neza!", Severity.Warning);
-            return;
-        }
-
-        DbContext.Vendeurs.Add(newVendeur);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Database.ExecuteSqlRawAsync(
+            "INSERT INTO Vendeurs (Name, Phone, Email, Address, NIF, RC, IsActive) VALUES ({0}, {1}, {2}, {3}, {4}, {5}, 1)",
+            newVendeur.Name,
+            newVendeur.Phone ?? "",
+            newVendeur.Email ?? "",
+            newVendeur.Address ?? "",
+            newVendeur.NIF ?? "",
+            newVendeur.RC ?? "");
 
         Snackbar.Add("Vendeur yabitswe neza!", Severity.Success);
-        newVendeur = new(); // Gusukura form
+        newVendeur = new() { IsActive = true };
         await LoadVendeurs();
     }
+    catch (Exception ex)
+    {
+        var msg = ex.Message;
+        var inner = ex.InnerException;
+        while (inner != null)
+        {
+            msg += " | " + inner.Message;
+            inner = inner.InnerException;
+        }
+        Snackbar.Add("Ikosa: " + msg, Severity.Error);
+    }
+    finally
+    {
+        isSaving = false;
+        StateHasChanged();
+    }
+}
 
     private async Task DeleteVendeur(int id)
+{
+    // ✅ Message d'alerte mbere yo gufuta
+    var confirme = await JS.InvokeAsync<bool>("confirm",
+        "Urahamya ko ushaka gusiba uyu Vendeur burundu ?");
+
+    if (!confirme) return; // Niba yakanze Annuler — ntakintu kibaho
+
+    var v = await DbContext.Vendeurs.FindAsync(id);
+    if (v != null)
     {
-        var v = await DbContext.Vendeurs.FindAsync(id);
-        if (v != null)
-        {
-            DbContext.Vendeurs.Remove(v);
-            await DbContext.SaveChangesAsync();
-            Snackbar.Add("Vendeur yasibwe!", Severity.Info);
-            await LoadVendeurs();
-        }
+        DbContext.Vendeurs.Remove(v);
+        await DbContext.SaveChangesAsync();
+        Snackbar.Add("Vendeur yasibwe!", Severity.Info);
+        await LoadVendeurs();
     }
+}
 }

@@ -1,0 +1,172 @@
+@* TableauGraphique.razor — TABLEAU GRAPHIQUE + COURBE *@
+@* NTA logique ihindutse — iragaragaza gusa chiffres ziva muri ChargerDonnees yawe. *@
+
+<div class="graphique-wrap">
+
+    @* ===== 1. KPI 4 ===== *@
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-green">
+            <span class="kpi-label">AMAFARANGA YINJIYE YOSE</span>
+            <span class="kpi-num">@Format(CashYinjiye + AtariCash)</span>
+            <span class="kpi-sub">Cash + Atari Cash</span>
+        </div>
+        <div class="kpi-card kpi-blue">
+            <span class="kpi-label">CASH YINJIYE</span>
+            <span class="kpi-num">@Format(CashYinjiye)</span>
+            <span class="kpi-sub">@Pourcent(CashYinjiye, CashYinjiye + AtariCash) % y'amafaranga yinjiye</span>
+        </div>
+        <div class="kpi-card kpi-purple">
+            <span class="kpi-label">INYUNGU YOSE</span>
+            <span class="kpi-num">@Format(Inyungu)</span>
+            <span class="kpi-sub">Ventes + Madeni yarishwe</span>
+        </div>
+        <div class="kpi-card kpi-orange">
+            <span class="kpi-label">CAISSE ASIGAYE</span>
+            <span class="kpi-num">@Format(Caisse)</span>
+            <span class="kpi-sub">Caisse + Mobile + Banque</span>
+        </div>
+    </div>
+
+    @* ===== 2. COURBE — NTA <text> IRIMWO UBU ===== *@
+    <div class="card">
+        <h3 class="card-title">📈 Courbe — Cash / Atari Cash / Inyungu / Caisse</h3>
+        <svg viewBox="0 0 600 200" style="width:100%;height:auto;background:#f8fafc;border-radius:12px">
+            <line x1="40" y1="20" x2="40" y2="180" stroke="#e2e8f0" />
+            <line x1="40" y1="180" x2="580" y2="180" stroke="#e2e8f0" />
+            <line x1="40" y1="60" x2="580" y2="60" stroke="#f1f5f9" />
+            <line x1="40" y1="100" x2="580" y2="100" stroke="#f1f5f9" />
+            <line x1="40" y1="140" x2="580" y2="140" stroke="#f1f5f9" />
+            <polyline points="@PointsCourbe" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+            @foreach (var pt in PointsList)
+            {
+                <circle cx="@pt.X" cy="@pt.Y" r="7" fill="#16a34a" stroke="#fff" stroke-width="2" />
+                <circle cx="@pt.X" cy="@pt.Y" r="2" fill="#fff" />
+            }
+        </svg>
+        @* Labels — muri HTML, si muri SVG *@
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;text-align:center">
+            <div><b style="font-size:12px;color:#64748b">CASH</b><div style="font-weight:900">@Format(CashYinjiye)</div></div>
+            <div><b style="font-size:12px;color:#64748b">ATARI CASH</b><div style="font-weight:900">@Format(AtariCash)</div></div>
+            <div><b style="font-size:12px;color:#64748b">INYUNGU</b><div style="font-weight:900">@Format(Inyungu)</div></div>
+            <div><b style="font-size:12px;color:#64748b">CAISSE</b><div style="font-weight:900">@Format(Caisse)</div></div>
+        </div>
+        <p class="muted">Courbe kiragaragaza uko Cash → Atari Cash → Inyungu → Caisse bihagaze muri periode wahisemwo.</p>
+    </div>
+
+    @* ===== 3. BARRES ===== *@
+    <div class="card">
+        <h3 class="card-title">Ventes ukwa Mode — Cash vs Atari Cash</h3>
+        <div class="bar-row">
+            <span class="bar-label">CASH</span>
+            <div class="bar-track"><div class="bar-fill bar-green" style="width:@Pourcent(CashYinjiye, CashYinjiye + AtariCash)%"></div></div>
+            <b>@Format(CashYinjiye)</b>
+        </div>
+        <div class="bar-row">
+            <span class="bar-label">ATARI CASH</span>
+            <div class="bar-track"><div class="bar-fill bar-blue" style="width:@Pourcent(AtariCash, CashYinjiye + AtariCash)%"></div></div>
+            <b>@Format(AtariCash)</b>
+        </div>
+    </div>
+
+    @* ===== 4. MADENI ===== *@
+    <div class="card">
+        <h3 class="card-title">Madeni</h3>
+        <div class="bar-row">
+            <span class="bar-label">IDENI RITANZE</span>
+            <div class="bar-track"><div class="bar-fill bar-red" style="width:@Pourcent(IdeniRitanze, Max3)%"></div></div>
+            <b>@Format(IdeniRitanze)</b>
+        </div>
+        <div class="bar-row">
+            <span class="bar-label">MADENI YARISHWE</span>
+            <div class="bar-track"><div class="bar-fill bar-green" style="width:@Pourcent(MadeniYarishwe, Max3)%"></div></div>
+            <b>@Format(MadeniYarishwe)</b>
+        </div>
+        <div class="bar-row">
+            <span class="bar-label">RESTE IDENI</span>
+            <div class="bar-track"><div class="bar-fill bar-yellow" style="width:@Pourcent(ResteIdeni, Max3)%"></div></div>
+            <b class="text-red">@Format(ResteIdeni)</b>
+        </div>
+    </div>
+
+    @* ===== 5. TABLEAU ===== *@
+    <div class="card">
+        <h3 class="card-title">Tableau Graphique</h3>
+        <table class="table-graph">
+            <thead><tr><th>Igipimo</th><th style="text-align:right">Amafaranga</th><th style="text-align:right">%</th></tr></thead>
+            <tbody>
+                <tr><td>🟢 CASH YINJIYE</td><td style="text-align:right"><b>@Format(CashYinjiye)</b></td><td style="text-align:right">@Pourcent(CashYinjiye, CashYinjiye + AtariCash) %</td></tr>
+                <tr><td>🔵 ATARI CASH</td><td style="text-align:right"><b>@Format(AtariCash)</b></td><td style="text-align:right">@Pourcent(AtariCash, CashYinjiye + AtariCash) %</td></tr>
+                <tr><td>🟣 INYUNGU YOSE</td><td style="text-align:right"><b>@Format(Inyungu)</b></td><td style="text-align:right">—</td></tr>
+                <tr><td>🔴 RESTE IDENI</td><td style="text-align:right"><b class="text-red">@Format(ResteIdeni)</b></td><td style="text-align:right">@Pourcent(ResteIdeni, IdeniRitanze) % y'ideni</td></tr>
+                <tr class="total-row"><td>🟠 CAISSE ASIGAYE</td><td style="text-align:right"><b>@Format(Caisse)</b></td><td style="text-align:right">—</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<style>
+.graphique-wrap{display:flex;flex-direction:column;gap:16px}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@@media(max-width:900px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+@@media(max-width:500px){.kpi-grid{grid-template-columns:1fr}}
+.kpi-card{background:#fff;border:1px solid #dbe5f0;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px rgba(11,30,58,.07)}
+.kpi-green{border-left:5px solid #22c55e}.kpi-blue{border-left:5px solid #2563eb}
+.kpi-purple{border-left:5px solid #7c3aed}.kpi-orange{border-left:5px solid #f97316}
+.kpi-label{font-size:11px;font-weight:800;letter-spacing:.05em;color:#64748b}
+.kpi-num{font-size:22px;font-weight:900;color:#0b1e3a;line-height:1}
+.kpi-sub{font-size:12px;color:#64748b}
+.card{background:#fff;border:1px solid #dbe5f0;border-radius:16px;padding:16px;box-shadow:0 8px 24px rgba(11,30,58,.07)}
+.card-title{font-size:17px;font-weight:800;color:#0b1e3a;margin:0 0 12px}
+.bar-row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.bar-label{width:150px;font-size:12px;font-weight:800;color:#334155}
+.bar-track{flex:1;height:16px;background:#f1f5f9;border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px}
+.bar-green{background:#22c55e}.bar-blue{background:#2563eb}.bar-red{background:#ef4444}.bar-yellow{background:#eab308}
+.muted{font-size:12px;color:#64748b}
+.table-graph{width:100%;border-collapse:collapse;font-size:14px}
+.table-graph th{background:#f8fafc;color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:10px}
+.table-graph td{padding:12px 10px;border-top:1px solid #f1f5f9}
+.total-row td{background:#fff7ed}
+.text-red{color:#dc2626}
+</style>
+
+@code {
+    [Parameter] public decimal CashYinjiye { get; set; }
+    [Parameter] public decimal AtariCash { get; set; }
+    [Parameter] public decimal IdeniRitanze { get; set; }
+    [Parameter] public decimal MadeniYarishwe { get; set; }
+    [Parameter] public decimal ResteIdeni { get; set; }
+    [Parameter] public decimal Inyungu { get; set; }
+    [Parameter] public decimal Caisse { get; set; }
+
+    private decimal Max3 => Math.Max(Math.Max(IdeniRitanze, MadeniYarishwe), ResteIdeni);
+    private decimal MaxCourbe => Math.Max(Math.Max(Math.Max(CashYinjiye, AtariCash), Inyungu), Caisse);
+
+    private List<(int X, int Y, string Label)> PointsList
+    {
+        get
+        {
+            var vals = new[] { CashYinjiye, AtariCash, Inyungu, Caisse };
+            var xs = new[] { 90, 230, 370, 510 };
+            var list = new List<(int, int, string)>();
+            for (int i = 0; i < 4; i++)
+            {
+                int y = 180;
+                if (MaxCourbe > 0) y = 180 - (int)(vals[i] / MaxCourbe * 140);
+                list.Add((xs[i], y, Format(vals[i])));
+            }
+            return list;
+        }
+    }
+
+    private string PointsCourbe => string.Join(" ", PointsList.Select(p => p.X + "," + p.Y));
+
+    private string Format(decimal v) => v.ToString("N0") + " BIF";
+
+    private string Pourcent(decimal v, decimal total)
+    {
+        if (total == 0) return "0";
+        return Math.Round(v / total * 100, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

@@ -17,6 +17,7 @@ builder.Services.AddScoped<ConnectivityService>();
 builder.Services.AddScoped<OfflineStorageService>();
 builder.Services.AddScoped<OfflineAuthService>();
 builder.Services.AddScoped<OfflineStateService>();
+builder.Services.AddScoped<JacksonBusinessCenter.Services.HoraireService>();
 
 // 🆕 SESSION SERVEUR — kugira circuit ntipfe vuba, session igume
 builder.Services.AddDistributedMemoryCache();

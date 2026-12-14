@@ -13,5 +13,6 @@ namespace JacksonBusinessCenter.Models
         public string? Address { get; set; } = string.Empty;
         public string? NIF { get; set; } = string.Empty;
         public string? RC { get; set; } = string.Empty;
+        public bool IsActive { get; set; } = true; // ✅ ONGEYE — ni yo yari ibuze
     }
 }

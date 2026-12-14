@@ -1,0 +1,51 @@
+@page "/ferme"
+@inject JacksonBusinessCenter.Services.HoraireService Horaire
+
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#14532d,#16a34a);font-family:Segoe UI,sans-serif;padding:20px">
+  <div style="background:#fff;border-radius:16px;padding:30px;max-width:480px;width:100%;text-align:center">
+    <div style="font-size:50px">🔒</div>
+    <h2 style="color:#14532d;margin:10px 0">APPLICATION YARAFUNZE</h2>
+    <p style="color:#64748b">Application yugururuka <b>8H00 du matin</b><br/>igaca yifunga <b>18H30 du soir</b></p>
+    <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:12px;margin:14px 0">
+      <small style="color:#64748b">Isaha ubu i Bujumbura :</small>
+      <div style="font-size:24px;font-weight:900;color:#14532d">@heureBujumbura</div>
+      <small>Igufungura mu : <b>@tempsRestant</b></small>
+    </div>
+    <p style="font-size:13px;color:#64748b">Admin wewe ashobora gukoresha 24h/24h.<br/>Niba uri Admin, injira na compte ya Admin.</p>
+    <button @onclick='()=>Nav.NavigateTo("/login", true)' style="background:#16a34a;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:800;cursor:pointer;margin-top:10px">↩ Retour Login</button>
+  </div>
+</div>
+
+@code {
+    [Inject] NavigationManager Nav { get; set; } = default!;
+    private string tempsRestant = "";
+    private string heureBujumbura = "";
+    private System.Timers.Timer? timer;
+
+    protected override void OnInitialized()
+    {
+        MettreAJour();
+        timer = new System.Timers.Timer(1000);
+        timer.Elapsed += (_, _) => InvokeAsync(() =>
+        {
+            MettreAJour();
+            if (Horaire.EstOuvertBujumbura())
+            {
+                timer?.Stop();
+                Nav.NavigateTo("/vente", true);
+            }
+            StateHasChanged();
+        });
+        timer.Start();
+    }
+
+    private void MettreAJour()
+    {
+        var maintenant = Horaire.MaintenantBujumbura();
+        heureBujumbura = maintenant.ToString("HH:mm:ss");
+        var restant = Horaire.TempsRestant(maintenant);
+        tempsRestant = $"{(int)restant.TotalHours:D2}h {restant.Minutes:D2}m {restant.Seconds:D2}s";
+    }
+
+    public void Dispose() => timer?.Dispose();
+}

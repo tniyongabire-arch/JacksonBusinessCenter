@@ -1,0 +1,125 @@
+@using JacksonBusinessCenter.Services
+@inject JacksonBusinessCenter.Services.HoraireService Horaire
+@inject NavigationManager Nav
+@inject UserSessionService UserSession
+@implements IDisposable
+
+@if (doitBloquer)
+{
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f0fdf4;font-family:Segoe UI,sans-serif;padding:20px">
+      <div style="background:#fff;border-radius:16px;padding:30px;max-width:480px;width:100%;text-align:center;border:1.5px solid #fca5a5">
+        <div style="font-size:50px">🔒</div>
+        <h2 style="color:#dc2626">APPLICATION YARAFUNZE</h2>
+        <p>Bonjour <b>@nomUtilisateur</b><br/>@messageHoraires<br/>Isaha ubu : <b>@heureAffichee</b></p>
+        <p style="font-size:13px;color:#64748b">Izafungura mu : <b>@tempsRestant</b></p>
+        <button @onclick='()=>Nav.NavigateTo("/login", true)' style="background:#16a34a;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:800;cursor:pointer">↩ Retour Login</button>
+      </div>
+    </div>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool doitBloquer = false;
+    private string tempsRestant = "";
+    private string nomUtilisateur = "";
+    private string messageHoraires = "";
+    private string heureAffichee = "";
+    private System.Timers.Timer? timer;
+    private bool _dejaVerifieApresRender = false;
+
+    protected override void OnInitialized()
+    {
+        UserSession.OnChange += OnSessionChanged;
+        Verifier();
+        timer = new System.Timers.Timer(3000); // Buri 3 sec - kugira ifate session inyuma y'akanya
+        timer.Elapsed += (_, _) => InvokeAsync(() =>
+        {
+            var avant = doitBloquer;
+            Verifier();
+            if (!avant && doitBloquer)
+                Nav.NavigateTo("/ferme", true);
+            StateHasChanged();
+        });
+        timer.Start();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_dejaVerifieApresRender)
+        {
+            _dejaVerifieApresRender = true;
+            await Task.Delay(800); // Rindira MainLayout irangize LoadFromStorageAsync
+            Verifier();
+            StateHasChanged();
+            // Subiramwo kabiri nyuma y'akanya gato, kugira session niba itaraza
+            await Task.Delay(1500);
+            Verifier();
+            StateHasChanged();
+        }
+    }
+
+    private void OnSessionChanged()
+    {
+        InvokeAsync(() =>
+        {
+            Verifier();
+            StateHasChanged();
+        });
+    }
+
+    private void Verifier()
+    {
+        var role = UserSession?.Role ?? "";
+        var username = UserSession?.Username ?? "";
+        var fullName = UserSession?.FullName ?? "";
+
+        nomUtilisateur = !string.IsNullOrWhiteSpace(fullName) ? fullName : username;
+
+        // Isaha ya Bujumbura (UTC+2) — serveur iri inyuma n'isaha 1, niyo HoraireService ikoresha
+        // NB : MaintenantBujumbura ni METHODE muri HoraireService yawe, niyo mpamvu ifise ()
+        var maintenant = Horaire.MaintenantBujumbura();
+        heureAffichee = maintenant.ToString("HH:mm");
+        messageHoraires = MessageHoraires(maintenant, role);
+
+        // 1. Admin = 24h/24h - ntamufunga, imisi yose harimwo Samedi na Dimanche
+        if (role.Equals("Admin", StringComparison.OrdinalIgnoreCase))
+        {
+            doitBloquer = false;
+            return;
+        }
+
+        // 2. Nta muntu yinjiye = ntimufunge hano
+        if (string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(fullName))
+        {
+            doitBloquer = false;
+            return;
+        }
+
+        // 3. Utilisateur normal : amasaha avana na role + umusi (Caissier 19H00, abandi 18H30, Samedi 10H00, Dimanche ifunzwe)
+        doitBloquer = !Horaire.EstOuvert(maintenant, role);
+        var restant = Horaire.TempsRestant(maintenant, role);
+        tempsRestant = $"{(int)restant.TotalHours:D2}h {restant.Minutes:D2}m";
+    }
+
+    private string MessageHoraires(DateTime maintenant, string? role)
+    {
+        if (maintenant.DayOfWeek == DayOfWeek.Sunday)
+            return "Ku musi w'Imana (Dimanche) application ifungwa burundu — kiretse Admin.";
+        var r = (role ?? "").Trim().ToUpperInvariant();
+        var fin = (r == "CAISSIER") ? "19H00" : "18H30";
+        if (maintenant.DayOfWeek == DayOfWeek.Saturday)
+            return $"Isaha yo gukora kuri uyu wa Gatandatu (Samedi) ni 10H00 - {fin}";
+        return $"Isaha yo gukora ni 8H00 - {fin}";
+    }
+
+    public void Dispose()
+    {
+        UserSession.OnChange -= OnSessionChanged;
+        timer?.Dispose();
+    }
+}

@@ -24,18 +24,28 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;ove
 </style></head><body>
 <div class="top"><div style="display:flex;align-items:center;gap:8px;"><a href="/vente" style="background:#fff;color:#14532d;text-decoration:none;font-weight:800;font-size:13px;padding:6px 12px;border-radius:20px;">⬅ Retour Vente Online</a><b>🛒 VENTE OFFLINE</b> <span id="modeBadge" class="badge" style="background:#dc2626;">🔴 OFFLINE - Sans Internet</span></div>
 <div style="display:flex;gap:6px;align-items:center;">
-
 <span id="userBadgeOFFLINE" class="badge" style="background:#fff;color:#14532d;"></span>
 <button class="btn-orange" onclick="syncQueue()">🔄 SYNC (<span id="pendingCount">0</span>)</button>
-
 </div></div>
 
 <div class="card"><div class="head">🧾 PANIER FACTURE - <span id="agenceLabel">-</span> - <span id="dateLabel"></span></div><div class="body">
 <div class="vertical-stack">
 <div class="col"><label>👤 NOM DU CLIENT - Andikamwo</label><input id="clientInput" placeholder="🔍 Andika izina..." oninput="onClientInput()" list="listClients"><datalist id="listClients"></datalist><div id="clientDetteAncienne" style="font-size:12px;color:#dc2626;font-weight:800;margin-top:4px;background:#fef2f2;border:1px solid #fca5a5;border-radius:6px;padding:6px;display:none;"></div><div id="clientInfo" style="font-size:11px;color:#16a34a;font-weight:700;margin-top:4px;"></div><div id="clientList" class="search-list" style="display:none;"></div></div>
 <div class="col"><label>🏢 AGENCE - Andikamwo</label><input id="agenceInput" placeholder="🔍 Andika agence..." oninput="onAgenceInput()" list="listAgences"><datalist id="listAgences"></datalist><div id="agenceList" class="search-list" style="display:none;"></div></div>
+<div class="col"><label>📅 DATE YA VENTE</label><input id="dateSaisie" type="date"></div>
 <div class="col"><label>📦 PRODUIT - Andikamwo</label><div style="display:flex;flex-direction:column;gap:6px;"><input id="prodInput" style="width:100%;" placeholder="🔍 Shakisha produit..." oninput="onProdInput()" list="listProduits"><datalist id="listProduits"></datalist><button class="btn-green" onclick="ajouterDepuisRecherche()" style="width:100%;height:36px;">➕ Ajouter</button></div><div id="prodInfo" style="font-size:11px;margin-top:4px;"></div><div id="prodList" class="search-list" style="display:none;"></div></div>
 </div>
+
+<!-- PRODUIT NSHASHA — Itari muri Stock / Entrepot — Prix de vente gusa -->
+<div style="background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%);border:1.5px dashed #f59e0b;border-radius:12px;padding:12px;margin-top:12px;">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;"><strong style="color:#92400e;font-size:12px;">➕ PRODUIT NSHASHA — Itari muri Stock / Entrepot</strong><span class="badge" style="background:#fde68a;color:#92400e;">Iyandikwa muri Stock ako kanya, igahita idandazwa</span></div>
+<div class="vertical-stack">
+<div class="col"><label>IZINA RYIGICURUZWA</label><input id="nouveauNom" placeholder="Ex: Savon, Sucre, ..."></div>
+<div class="col"><label>QUANTITÉ</label><input id="nouveauQuantite" type="number" min="1" value="1"></div>
+<div class="col"><label>PRIX VENTE</label><input id="nouveauPrixVente" type="number" min="0" placeholder="0"></div>
+
+<div class="col"><button class="btn-orange" style="width:100%;" onclick="ajouterProduitNshashaOffline()">➕ Ongeramwo kuri Facture</button></div>
+</div></div>
 
 <div style="display:flex;gap:10px;align-items:center;background:#fff;border:1.5px solid #86efac;border-radius:10px;height:40px;padding:0 10px;margin-top:12px;">
 <div id="ideniBox" style="display:flex;gap:8px;align-items:center;">
@@ -60,70 +70,346 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;ove
 <div style="padding:16px;">
 <p style="font-size:13px;"><b>Vendeur:</b> <span id="fVendeur"></span> - <span id="fAgence"></span><br><b>Client:</b> <span id="fClient"></span> - NIF: <span id="fNif"></span> - Tél: <span id="fTel"></span> - Adresse: <span id="fAdr"></span> - ID: <span id="fClientId"></span><br><b>Agence:</b> <span id="fAgence2"></span> - <b>Date:</b> <span id="fDate"></span> - <b>Mode:</b> <span id="fMode"></span></p>
 <table><thead><tr><th>PRODUIT</th><th>QTÉ</th><th>PRIX</th><th>TOTAL</th></tr></thead><tbody id="fItems"></tbody></table>
-<div style="text-align:right;margin-top:10px;"><div style="border:2px solid #22c55e;border-radius:10px;padding:8px;background:#f0fdf4;margin-bottom:8px;text-align:right;"><b>1️⃣ FACTURE ACTUELLE</b><br>TOTAL: <b id="fTotal"></b><br>Montant Payé: <b id="fPaye"></b><br>Dette Actuelle: <b id="fDette"></b></div><div style="border:2px solid #dc2626;border-radius:10px;padding:8px;background:#fef2f2;margin-bottom:8px;text-align:right;"><b>2️⃣ DETTE ANCIENNE - Ritararihwa</b><br>Total Dette Ancienne: <b id="fDetteAncienne" style="color:#dc2626;"></b></div><div style="border:2px solid #0f172a;border-radius:10px;padding:8px;background:#fffbeb;text-align:right;">Dette Ancienne + Dette Actuelle = <b id="fTotalDettes" style="color:#dc2626;"></b><br><b style="font-size:15px;">💰 TOTAL GÉNÉRAL À PAYER: <span id="fTotalGeneral" style="color:#dc2626;"></span></b><br><small>Asigaje kuriha: <b id="fResteAPayer" style="color:#dc2626;"></b></small></div><p id="fQr" style="font-size:11px;color:#64748b;"></p><p style="font-size:11px;">Merci! Jackson Business Center</p></div>
+<div style="text-align:right;margin-top:10px;"><div style="border:2px solid #22c55e;border-radius:10px;padding:8px;background:#f0fdf4;margin-bottom:8px;text-align:right;"><b>1⃣ FACTURE ACTUELLE</b><br>TOTAL: <b id="fTotal"></b><br>Montant Payé: <b id="fPaye"></b><br>Dette Actuelle: <b id="fDette"></b></div><div style="border:2px solid #dc2626;border-radius:10px;padding:8px;background:#fef2f2;margin-bottom:8px;text-align:right;"><b>2⃣ DETTE ANCIENNE - Ritararihwa</b><br>Total Dette Ancienne: <b id="fDetteAncienne" style="color:#dc2626;"></b></div><div style="border:2px solid #0f172a;border-radius:10px;padding:8px;background:#fffbeb;text-align:right;">Dette Ancienne + Dette Actuelle = <b id="fTotalDettes" style="color:#dc2626;"></b><br><b style="font-size:15px;">💰 TOTAL GÉNÉRAL À PAYER: <span id="fTotalGeneral" style="color:#dc2626;"></span></b><br><small>Asigaje kuriha: <b id="fResteAPayer" style="color:#dc2626;"></b></small></div><p id="fQr" style="font-size:11px;color:#64748b;"></p><p style="font-size:11px;">Merci! Jackson Business Center</p></div>
 </div><div style="padding:12px;text-align:right;" class="no-print"><button class="btn-green" onclick="window.print()">🖨 Imprimer</button> <button class="btn-gray" onclick="closeFacture()">Fermer</button></div>
 </div></div>
 
 <script>
-let clients=[],agences=[],stocks=[],cart=[],selectedClient=null,selectedAgence=null;
-let AUTH_OFFLINE=null; try{ AUTH_OFFLINE=JSON.parse(localStorage.getItem('CACHE_USER_VENTE')||'null'); }catch(e){ AUTH_OFFLINE=null; }
-function normalizeRoleOFFLINE(r){ if(!r) return ''; r=String(r).toUpperCase(); if(r.includes('ADMIN')) return 'ADMIN'; if(r.includes('CAISS')) return 'CAISSIER'; if(r.includes('VENDEUR')||r.includes('IDENI')) return 'VENDEUR'; if(r.includes('USER')||r.includes('UTILISATEUR')) return 'USER'; return r; }
-let role=AUTH_OFFLINE?normalizeRoleOFFLINE(AUTH_OFFLINE.Role||AUTH_OFFLINE.EffectiveRole||''):''; if(!role) role='ADMIN';
-let currentUserNameOFFLINE=AUTH_OFFLINE?(AUTH_OFFLINE.FullName||AUTH_OFFLINE.Name||AUTH_OFFLINE.Username||'Vendeur'):'Vendeur';
-let userAgenceIdOFFLINE=AUTH_OFFLINE?parseInt(AUTH_OFFLINE.AgenceId||0)||0:0;
-function fmt(n){return Number(n||0).toLocaleString('en-US')+' BIF'}
-function load(){try{clients=JSON.parse(localStorage.getItem('CACHE_CLIENTS_VENTE')||'[]');agences=JSON.parse(localStorage.getItem('CACHE_AGENCES_VENTE')||'[]');stocks=JSON.parse(localStorage.getItem('CACHE_STOCKS_VENTE')||'[]');}catch(e){} if(!agences.length) agences=[{Id:1,Name:'Kigali'},{Id:2,Name:'Gitega'}]; if(!clients.length) clients=[{Id:1,Name:'Jean Niyonkuru',Nif:'123456',Phone:'+257 79 00 00 00',Address:'Gitega'},{Id:2,Name:'Marie Kankindi',Nif:'789012',Phone:'+257 78 11 22 33',Address:'Kigali'}]; if(!stocks.length) stocks=[{Id:101,AgenceId:1,ProductName:'Savon',Quantity:50,PurchasePrice:600},{Id:102,AgenceId:1,ProductName:'Sucre 1kg',Quantity:30,PurchasePrice:2800},{Id:103,AgenceId:2,ProductName:'Huile 1L',Quantity:20,PurchasePrice:5000}];
-if(!AUTH_OFFLINE){ try{ alert('⚠ Nta utilisateur abitswe muri OFFLINE - Subira ONLINE, kanda CHARGER DONNÉES OFFLINE, hanyuma ugaruke. Ubu uri ADMIN byagateganyo.'); }catch(e){} } if(role!=='ADMIN' && userAgenceIdOFFLINE){ try{ agences=agences.filter(a=>a.Id===userAgenceIdOFFLINE); clients=clients.filter(c=>c.AgenceId===undefined||c.AgenceId===null||c.AgenceId===userAgenceIdOFFLINE); stocks=stocks.filter(s=>s.AgenceId===undefined||s.AgenceId===null||s.AgenceId===userAgenceIdOFFLINE); }catch(e){} } var _rs=document.getElementById('roleSelect'); if(_rs) _rs.value=role; applyRole(); document.getElementById('dateLabel').textContent=new Date().toLocaleString('fr-FR'); refreshDatalists(); updatePending(); renderCart();}
-function applyRole(){let isUser=role==='USER'; document.getElementById('cashBadge').style.display=isUser?'inline-block':'none'; document.getElementById('ideniBox').style.display=isUser?'none':'flex'; document.getElementById('roleBadge').textContent=role+(role==='CAISSIER'?' - Vente gusa':''); if(isUser){document.getElementById('isDette').checked=false; document.getElementById('modePaiement').value='CASH';} try{ let ub=document.getElementById('userBadgeOFFLINE'); if(ub) ub.textContent='👤 '+currentUserNameOFFLINE+' - '+role+(AUTH_OFFLINE?'':' - ⚠ NTA USER CACHE - Subira ONLINE'); let rs=document.getElementById('roleSelect'); if(rs) rs.value=role; }catch(e){} if(role!=='ADMIN' && agences.length){ selectedAgence=userAgenceIdOFFLINE? (agences.find(a=>a.Id===userAgenceIdOFFLINE)||agences[0]) : agences[0]; document.getElementById('agenceInput').value=selectedAgence.Name; document.getElementById('agenceLabel').textContent=selectedAgence.Name;} }
-function setRole(v){ alert('Role iva muri login nyene - Subira ONLINE kugira uhindure utilisateur.'); try{ var _rs=document.getElementById('roleSelect'); if(_rs) _rs.value=role; }catch(e){} return; }
-function refreshDatalists(){document.getElementById('listClients').innerHTML=clients.map(c=>`<option value="${c.Name}">`).join(''); document.getElementById('listAgences').innerHTML=agences.map(a=>`<option value="${a.Name}">`).join('');}
-function filteredStocks(){if(!selectedAgence) return []; let q=stocks.filter(s=>s.AgenceId===selectedAgence.Id); let t=document.getElementById('prodInput').value.trim().toLowerCase(); if(t) q=q.filter(s=>s.ProductName.toLowerCase().includes(t)); return q.filter(s=>s.Quantity>0);}
-function onClientInput(){let t=document.getElementById('clientInput').value.toLowerCase(); let list=document.getElementById('clientList'); let f=clients.filter(c=>c.Name.toLowerCase().includes(t)); if(!t||!f.length){list.style.display='none';return;} list.style.display='block'; list.innerHTML=f.slice(0,10).map(c=>`<div class="item" onclick="pickClient(${c.Id})">👤 <b>${c.Name}</b> - ${c.Phone||''}</div>`).join('');}
-function pickClient(id){selectedClient=clients.find(c=>c.Id===id); document.getElementById('clientInput').value=selectedClient.Name; document.getElementById('clientInfo').textContent='✓ '+selectedClient.Name+' - NIF: '+(selectedClient.Nif||'')+' - Tél: '+(selectedClient.Phone||''); document.getElementById('clientList').style.display='none'; updateClientDette(); renderCart();}
-function onAgenceInput(){let t=document.getElementById('agenceInput').value.toLowerCase(); let list=document.getElementById('agenceList'); let f=agences.filter(a=>a.Name.toLowerCase().includes(t)); if(role!=='ADMIN'){list.style.display='none';return;} if(!t||!f.length){list.style.display='none';return;} list.style.display='block'; list.innerHTML=f.map(a=>`<div class="item" onclick="pickAgence(${a.Id})">🏢 <b>${a.Name}</b></div>`).join('');}
-function pickAgence(id){selectedAgence=agences.find(a=>a.Id===id); document.getElementById('agenceInput').value=selectedAgence.Name; document.getElementById('agenceLabel').textContent=selectedAgence.Name; document.getElementById('agenceList').style.display='none'; cart=[]; renderCart();}
-function onProdInput(){let list=document.getElementById('prodList'); let f=filteredStocks(); let info=document.getElementById('prodInfo'); if(!selectedAgence){info.innerHTML='<b style="color:#dc2626;">Hitamo agence mbere!</b>'; list.style.display='none'; return;} if(!f.length){info.innerHTML='<b style="color:#dc2626;">⚠ Nta produit muri iyi agence - Ntuzane izindi agence!</b>'; list.style.display='none'; return;} info.innerHTML='<span style="color:#16a34a;">'+f.length+' produits muri agence</span>'; let t=document.getElementById('prodInput').value.trim(); if(!t){list.style.display='none';return;} list.style.display='block'; list.innerHTML=f.slice(0,10).map(s=>`<div class="item" onclick="ajouterDirect(${s.Id})">📦 <b>${s.ProductName}</b> - Stock: ${s.Quantity} - <span style="color:#16a34a;">+ Ajouter</span></div>`).join('');}
-function ajouterDepuisRecherche(){let t=document.getElementById('prodInput').value.trim().toLowerCase(); let f=filteredStocks(); let p=f.find(s=>s.ProductName.toLowerCase()===t)||f[0]; if(!p){alert('Hitamo produit!');return;} ajouterDirect(p.Id);}
-function ajouterDirect(id){let s=stocks.find(x=>x.Id===id); if(!s||s.Quantity<=0){alert('Stock 0!');return;} let ex=cart.find(c=>c.AgenceStockId===id); if(ex){if(ex.Quantite<s.Quantity) ex.Quantite++; else {alert('Stock insuffisant!');return;} } else cart.push({AgenceStockId:s.Id,ProductName:s.ProductName,Quantite:1,MaxQuantity:s.Quantity,MinPrice:s.PurchasePrice||0,PrixVente:0}); document.getElementById('prodInput').value=''; document.getElementById('prodList').style.display='none'; saveCart(); renderCart();}
-function onIdeni(){let c=document.getElementById('isDette').checked; document.getElementById('ideniBadge').textContent=c?'✓ ON DETTE':'OFF CASH'; document.getElementById('ideniBadge').style.background=c?'#fde68a':'#eee'; /* FIX: NTUHANAGURE montantPaye - amahera yanditswe agumeho. Paye 0 = ntiyariha namba kuri IYI facture, si uko nta deni afise. */ renderCart();}
-function changeQty(i,d){let it=cart[i]; let n=it.Quantite+d; if(n<1) return; if(n>it.MaxQuantity){alert('Stock insuffisant!');return;} it.Quantite=n; saveCart(); renderCart();}
-function onQty(i,v){
-  let it=cart[i];
-  let n=parseInt(v)||0;
-  if(n<1){n=1;}
-  if(n>it.MaxQuantity){alert('Stock insuffisant! Stock: '+it.MaxQuantity); n=it.MaxQuantity;}
+var clients=[],agences=[],stocks=[],cart=[],selectedClient=null,selectedAgence=null;
+var AUTH_OFFLINE=null; try{ AUTH_OFFLINE=JSON.parse(localStorage.getItem("CACHE_USER_VENTE")||"null"); }catch(e){ AUTH_OFFLINE=null; }
+function normalizeRoleOFFLINE(r){ if(!r) return ""; r=String(r).toUpperCase(); if(r.indexOf("ADMIN")>=0) return "ADMIN"; if(r.indexOf("CAISS")>=0) return "CAISSIER"; if(r.indexOf("VENDEUR")>=0||r.indexOf("IDENI")>=0) return "VENDEUR"; if(r.indexOf("USER")>=0||r.indexOf("UTILISATEUR")>=0) return "USER"; return r; }
+var role=AUTH_OFFLINE?normalizeRoleOFFLINE(AUTH_OFFLINE.Role||AUTH_OFFLINE.EffectiveRole||""):""; if(!role) role="ADMIN";
+var currentUserNameOFFLINE=AUTH_OFFLINE?(AUTH_OFFLINE.FullName||AUTH_OFFLINE.Name||AUTH_OFFLINE.Username||"Vendeur"):"Vendeur";
+var userAgenceIdOFFLINE=AUTH_OFFLINE?parseInt(AUTH_OFFLINE.AgenceId||0)||0:0;
+function fmt(n){return Number(n||0).toLocaleString("en-US")+" BIF";}
+function load(){
+  try{clients=JSON.parse(localStorage.getItem("CACHE_CLIENTS_VENTE")||"[]");agences=JSON.parse(localStorage.getItem("CACHE_AGENCES_VENTE")||"[]");stocks=JSON.parse(localStorage.getItem("CACHE_STOCKS_VENTE")||"[]");}catch(e){}
+  if(!agences.length) agences=[{Id:1,Name:"Kigali"},{Id:2,Name:"Gitega"}];
+  if(!clients.length) clients=[{Id:1,Name:"Jean Niyonkuru",Nif:"123456",Phone:"+257 79 00 00 00",Address:"Gitega"},{Id:2,Name:"Marie Kankindi",Nif:"789012",Phone:"+257 78 11 22 33",Address:"Kigali"}];
+  if(!stocks.length) stocks=[{Id:101,AgenceId:1,ProductName:"Savon",Quantity:50,PurchasePrice:600},{Id:102,AgenceId:1,ProductName:"Sucre 1kg",Quantity:30,PurchasePrice:2800},{Id:103,AgenceId:2,ProductName:"Huile 1L",Quantity:20,PurchasePrice:5000}];
+  if(role!=="ADMIN" && userAgenceIdOFFLINE){
+    try{
+      agences=agences.filter(function(a){return a.Id===userAgenceIdOFFLINE;});
+      clients=clients.filter(function(c){return c.AgenceId===undefined||c.AgenceId===null||c.AgenceId===userAgenceIdOFFLINE;});
+      stocks=stocks.filter(function(s){return s.AgenceId===undefined||s.AgenceId===null||s.AgenceId===userAgenceIdOFFLINE;});
+    }catch(e){}
+  }
+  applyRole();
+  document.getElementById("dateLabel").textContent=new Date().toLocaleString("fr-FR");
+  refreshDatalists(); updatePending(); renderCart();
+}
+function applyRole(){
+  var isUser=role==="USER";
+  document.getElementById("cashBadge").style.display=isUser?"inline-block":"none";
+  document.getElementById("ideniBox").style.display=isUser?"none":"flex";
+  document.getElementById("roleBadge").textContent=role+(role==="CAISSIER"?" - Vente gusa":"");
+  if(isUser){document.getElementById("isDette").checked=false; document.getElementById("modePaiement").value="CASH";}
+  try{
+    var ub=document.getElementById("userBadgeOFFLINE");
+    if(ub) ub.textContent="👤 "+currentUserNameOFFLINE+" - "+role+(AUTH_OFFLINE?"":" - NTA USER CACHE - Subira ONLINE");
+  }catch(e){}
+  if(role!=="ADMIN" && agences.length){
+    selectedAgence=userAgenceIdOFFLINE?(agences.filter(function(a){return a.Id===userAgenceIdOFFLINE;})[0]||agences[0]):agences[0];
+    document.getElementById("agenceInput").value=selectedAgence.Name;
+    document.getElementById("agenceLabel").textContent=selectedAgence.Name;
+  }
+}
+function refreshDatalists(){
+  document.getElementById("listClients").innerHTML=clients.map(function(c){return "<option value=\""+c.Name+"\">";}).join("");
+  document.getElementById("listAgences").innerHTML=agences.map(function(a){return "<option value=\""+a.Name+"\">";}).join("");
+}
+function filteredStocks(){
+  if(!selectedAgence) return [];
+  var q=stocks.filter(function(s){return s.AgenceId===selectedAgence.Id;});
+  var t=document.getElementById("prodInput").value.trim().toLowerCase();
+  if(t) q=q.filter(function(s){return s.ProductName.toLowerCase().indexOf(t)>=0;});
+  return q.filter(function(s){return s.Quantity>0;});
+}
+function onClientInput(){
+  var t=document.getElementById("clientInput").value.trim().toLowerCase();
+  var list=document.getElementById("clientList");
+  var exact=null;
+  for(var i=0;i<clients.length;i++){ if(String(clients[i].Name||"").toLowerCase().trim()===t){ exact=clients[i]; break; } }
+  if(exact){ pickClient(exact.Id); return; }
+  var f=clients.filter(function(c){return c.Name.toLowerCase().indexOf(t)>=0;});
+  if(!t||!f.length){list.style.display="none";return;}
+  list.style.display="block";
+  list.innerHTML=f.slice(0,10).map(function(c){return "<div class=\"item\" onclick=\"pickClient("+c.Id+")\">👤 <b>"+c.Name+"</b> - "+(c.Phone||"")+"</div>";}).join("");
+}
+function pickClient(id){
+  selectedClient=null;
+  for(var i=0;i<clients.length;i++){ if(clients[i].Id===id){ selectedClient=clients[i]; break; } }
+  if(!selectedClient) return;
+  document.getElementById("clientInput").value=selectedClient.Name;
+  document.getElementById("clientInfo").textContent="✓ "+selectedClient.Name+" - NIF: "+(selectedClient.Nif||"")+" - Tél: "+(selectedClient.Phone||"");
+  document.getElementById("clientList").style.display="none";
+  updateClientDette();
+  var agId = selectedClient.AgenceId;
+  if(agId===undefined||agId===null) agId = selectedClient.AgenceID;
+  if(agId===undefined||agId===null) agId = selectedClient.agenceId;
+  var agNom = selectedClient.AgenceNom;
+  if(agNom===undefined||agNom===null) agNom = selectedClient.AgenceName;
+  if(agNom===undefined||agNom===null) agNom = selectedClient.Agence;
+  var ag=null;
+  if(agId!==undefined && agId!==null && agId!==""){
+    for(var a=0;a<agences.length;a++){ if(String(agences[a].Id)===String(agId)){ ag=agences[a]; break; } }
+  }
+  if(!ag && agNom && typeof agNom==="string"){
+    var n=agNom.toLowerCase().trim();
+    for(var b=0;b<agences.length;b++){ if(String(agences[b].Name||"").toLowerCase().trim()===n){ ag=agences[b]; break; } }
+  }
+  if(!ag && agNom && typeof agNom==="object"){
+    for(var c2=0;c2<agences.length;c2++){ if(String(agences.Id)===String(agNom.Id||"")){ ag=agences; break; } }
+  }
+  if(ag){
+    selectedAgence=ag;
+    document.getElementById("agenceInput").value=ag.Name;
+    document.getElementById("agenceLabel").textContent=ag.Name;
+    document.getElementById("agenceList").style.display="none";
+    cart=[]; renderCart();
+  }
+  renderCart();
+}
+function onAgenceInput(){
+  var t=document.getElementById("agenceInput").value.trim().toLowerCase();
+  var list=document.getElementById("agenceList");
+  var exact=null;
+  for(var i=0;i<agences.length;i++){ if(String(agences[i].Name||"").toLowerCase().trim()===t){ exact=agences[i]; break; } }
+  if(exact){ pickAgence(exact.Id); return; }
+  var f=agences.filter(function(a){return a.Name.toLowerCase().indexOf(t)>=0;});
+  if(role!=="ADMIN"){list.style.display="none";return;}
+  if(!t||!f.length){list.style.display="none";return;}
+  list.style.display="block";
+  list.innerHTML=f.map(function(a){return "<div class=\"item\" onclick=\"pickAgence("+a.Id+")\">🏢 <b>"+a.Name+"</b></div>";}).join("");
+}
+function pickAgence(id){
+  selectedAgence=null;
+  for(var i=0;i<agences.length;i++){ if(agences[i].Id===id){ selectedAgence=agences[i]; break; } }
+  if(!selectedAgence) return;
+  document.getElementById("agenceInput").value=selectedAgence.Name;
+  document.getElementById("agenceLabel").textContent=selectedAgence.Name;
+  document.getElementById("agenceList").style.display="none";
+  cart=[]; renderCart();
+}
+function onProdInput(){
+  var list=document.getElementById("prodList");
+  var f=filteredStocks();
+  var info=document.getElementById("prodInfo");
+  if(!selectedAgence){info.innerHTML="<b style=\"color:#dc2626;\">Hitamo agence mbere!</b>"; list.style.display="none"; return;}
+  if(!f.length){info.innerHTML="<b style=\"color:#dc2626;\">Nta produit muri iyi agence - Ntuzane izindi agence!</b>"; list.style.display="none"; return;}
+  info.innerHTML="<span style=\"color:#16a34a;\">"+f.length+" produits muri agence</span>";
+  var t=document.getElementById("prodInput").value.trim();
+  if(!t){list.style.display="none";return;}
+  list.style.display="block";
+  list.innerHTML=f.slice(0,10).map(function(s){return "<div class=\"item\" onclick=\"ajouterDirect("+s.Id+")\">📦 <b>"+s.ProductName+"</b> - Stock: "+s.Quantity+" - <span style=\"color:#16a34a;\">+ Ajouter</span></div>";}).join("");
+}
+function ajouterProduitNshashaOffline(){
+  var nom = document.getElementById("nouveauNom").value.trim();
+  var prix = parseFloat(document.getElementById("nouveauPrixVente").value) || 0;
+  var qty = parseInt(document.getElementById("nouveauQuantite").value) || 1;
+  if(!selectedAgence){ alert("Hitamo Agence ubanze!"); return; }
+  if(!nom){ alert("Andika izina ryigicuruzwa!"); return; }
+  if(prix <= 0){ alert("Shyiramo Prix Vente!"); return; }
+  if(qty < 1) qty = 1;
+  var newId = 1;
+  for(var k = 0; k < stocks.length; k++){ if(stocks[k].Id >= newId) newId = stocks[k].Id + 1; }
+  var nouveauStock = { Id:newId, AgenceId:selectedAgence.Id, ProductName:nom, Quantity:qty, PurchasePrice:0, Category:"HORS-STOCK" };
+  stocks.push(nouveauStock);
+  localStorage.setItem("CACHE_STOCKS_VENTE", JSON.stringify(stocks));
+  cart.push({ AgenceStockId:newId, ProductName:nom, Quantite:qty, MaxQuantity:qty, MinPrice:0, PrixVente:prix });
+  document.getElementById("nouveauNom").value = "";
+  document.getElementById("nouveauPrixVente").value = "";
+  document.getElementById("nouveauQuantite").value = 1;
+  saveCart(); renderCart();
+  alert("OK " + nom + " yongewe kuri Facture - Ija hamwe na produits za Stock!");
+}
+function ajouterDepuisRecherche(){
+  var t=document.getElementById("prodInput").value.trim().toLowerCase();
+  var f=filteredStocks();
+  var p=null;
+  for(var i=0;i<f.length;i++){ if(f[i].ProductName.toLowerCase()===t){ p=f[i]; break; } }
+  if(!p) p=f[0];
+  if(!p){alert("Hitamo produit!");return;}
+  ajouterDirect(p.Id);
+}
+function ajouterDirect(id){
+  var s=null;
+  for(var i=0;i<stocks.length;i++){ if(stocks[i].Id===id){ s=stocks[i]; break; } }
+  if(!s||s.Quantity<=0){alert("Stock 0!");return;}
+  var ex=null;
+  for(var j=0;j<cart.length;j++){ if(cart[j].AgenceStockId===id){ ex=cart[j]; break; } }
+  if(ex){
+    if(ex.Quantite<s.Quantity){ ex.Quantite++; }
+    else { alert("Stock insuffisant!"); return; }
+  } else {
+    cart.push({AgenceStockId:s.Id,ProductName:s.ProductName,Quantite:1,MaxQuantity:s.Quantity,MinPrice:s.PurchasePrice||0,PrixVente:0});
+  }
+  document.getElementById("prodInput").value="";
+  document.getElementById("prodList").style.display="none";
+  saveCart(); renderCart();
+}
+function onIdeni(){
+  var c=document.getElementById("isDette").checked;
+  document.getElementById("ideniBadge").textContent=c?"✓ ON DETTE":"OFF CASH";
+  document.getElementById("ideniBadge").style.background=c?"#fde68a":"#eee";
+  renderCart();
+}
+function changeQty(i,d){
+  var it=cart[i]; var n=it.Quantite+d;
+  if(n<1) return;
+  if(n>it.MaxQuantity){alert("Stock insuffisant!");return;}
   it.Quantite=n; saveCart(); renderCart();
 }
-function onPrix(i,v){let p=parseFloat(v)||0; let it=cart[i]; it.PrixVente=p; /* Prix < Prix Achat -> textbox iba rouge, ntitugarura, vente irazibwa muri confirmerVente */ saveCart(); renderCart();}
+function onQty(i,v){
+  var it=cart[i];
+  var n=parseInt(v)||0;
+  if(n<1){n=1;}
+  if(n>it.MaxQuantity){alert("Stock insuffisant! Stock: "+it.MaxQuantity); n=it.MaxQuantity;}
+  it.Quantite=n; saveCart(); renderCart();
+}
+function onPrix(i,v){
+  var p=parseFloat(v)||0;
+  var it=cart[i];
+  it.PrixVente=p;
+  saveCart(); renderCart();
+}
 function removeItem(i){cart.splice(i,1); saveCart(); renderCart();}
-
 function getDetteAncienne(clientId){
-  let total=0, source='';
-  // 1) Dette iri muri objet Client ubwayo (iyo ONLINE yayibikanye Dette/Solde) - IYI NIYO YARI YABUZE
-  try{ let c=clients.find(x=>x.Id===clientId)||selectedClient; if(c){ let v=c.Dette ?? c.DetteTotale ?? c.TotalDette ?? c.SoldeDette ?? c.MontantDette ?? c.ResteAPayer ?? c.Reste ?? c.Solde ?? 0; if(Number(v)>0){ total+=Number(v); source='Client.Dette'; } } }catch(e){}
-  // 2) CACHE_DETTES_VENTE (ibikwa na Vente.razor ONLINE - reba code yo hasi)
-  try{ let cached=JSON.parse(localStorage.getItem('CACHE_DETTES_VENTE')||'[]'); cached.forEach(d=>{ if(d.ClientId===clientId || d.ClientID===clientId){ let v=Number(d.Reste||d.ResteAPayer||d.TotalDette||d.Dette||d.TotalMontant||d.Montant||0); if(v>0 && source!=='Client.Dette'){ total+=v; source='CACHE_DETTES'; } } }); }catch(e){}
-  // 3) Ayandi makuru ashoboka: CACHE_FACTURES_VENTE / CACHE_FACTURES
-  try{ ['CACHE_FACTURES_VENTE','CACHE_FACTURES','CACHE_DETTES','DETTES_CLIENTS'].forEach(k=>{ let arr=JSON.parse(localStorage.getItem(k)||'[]'); arr.forEach(f=>{ if((f.ClientId===clientId||f.ClientID===clientId) && f.EstDette){ let reste=Number(f.Reste||f.Dette||0); if(reste>0 && !source) total+=reste; } }); }); }catch(e){}
-  // 4) Queue OFFLINE (factures OFFLINE bitar SYNC)
-  try{ let q=JSON.parse(localStorage.getItem('queue_ventes_v2')||'[]'); q.forEach(x=>{ if(x.ClientId===clientId) total+=Number(x.Dette||0); }); }catch(e){}
-  return {total:total, source:source};
+  var total=0;
+  try{
+    var c=null;
+    for(var i=0;i<clients.length;i++){ if(clients[i].Id===clientId){ c=clients[i]; break; } }
+    if(!c) c=selectedClient;
+    if(c){
+      var v=c.Dette;
+      if(v===undefined||v===null) v=c.DetteTotale;
+      if(v===undefined||v===null) v=c.TotalDette;
+      if(v===undefined||v===null) v=c.SoldeDette;
+      if(v===undefined||v===null) v=c.MontantDette;
+      if(v===undefined||v===null) v=c.ResteAPayer;
+      if(v===undefined||v===null) v=c.Reste;
+      if(v===undefined||v===null) v=c.Solde;
+      if(v===undefined||v===null) v=0;
+      if(Number(v)>0){ total+=Number(v); }
+    }
+  }catch(e){}
+  try{
+    var cached=JSON.parse(localStorage.getItem("CACHE_DETTES_VENTE")||"[]");
+    for(var d=0;d<cached.length;d++){
+      if(cached[d].ClientId===clientId || cached[d].ClientID===clientId){
+        var vv=Number(cached[d].Reste||cached[d].ResteAPayer||cached[d].TotalDette||cached[d].Dette||cached[d].TotalMontant||cached[d].Montant||0);
+        if(vv>0){ total+=vv; }
+      }
+    }
+  }catch(e){}
+  return {total:total};
 }
 function updateClientDette(){
-  let el=document.getElementById('clientDetteAncienne'); if(!el) return;
-  if(!selectedClient){ el.style.display='none'; el.textContent=''; return; }
-  let da=getDetteAncienne(selectedClient.Id);
-  if(da.total>0){ el.style.display='block'; el.style.background='#fef2f2'; el.style.border='1px solid #fca5a5'; el.style.color='#dc2626'; el.innerHTML='💳 DETTE ANCIENNE: <b>'+fmt(da.total)+'</b> — Iyi total izoyongera kuri facture. Asigaje kuriha: <b>'+fmt(da.total)+'</b>'; }
-  else { el.style.display='block'; el.style.background='#fef3c7'; el.style.border='1px solid #f59e0b'; el.style.color='#92400e'; el.innerHTML='⚠ Dette ancienne: 0 — Niba afise ideni rinini muri DB, CACHE_DETTES_VENTE ntayibikwemo (reba code ya Vente.razor hasi). OFFLINE ntibizi ideni rya kera.'; }
+  var el=document.getElementById("clientDetteAncienne"); if(!el) return;
+  if(!selectedClient){ el.style.display="none"; el.textContent=""; return; }
+  var da=getDetteAncienne(selectedClient.Id);
+  if(da.total>0){
+    el.style.display="block"; el.style.background="#fef2f2"; el.style.border="1px solid #fca5a5"; el.style.color="#dc2626";
+    el.innerHTML="💳 DETTE ANCIENNE: <b>"+fmt(da.total)+"</b>";
+  } else {
+    el.style.display="block"; el.style.background="#fef3c7"; el.style.border="1px solid #f59e0b"; el.style.color="#92400e";
+    el.innerHTML="Dette ancienne: 0";
+  }
 }
-function renderCart(){let total=cart.reduce((a,c)=>a+c.Quantite*c.PrixVente,0); let isDette=document.getElementById('isDette').checked; let paye=parseFloat(document.getElementById('montantPaye').value)||0; if(isDette && paye>total){paye=total; document.getElementById('montantPaye').value=paye;} let dette=isDette?Math.max(0,total-paye):0; let detteAncienneAvantRender=selectedClient?getDetteAncienne(selectedClient.Id).total:0; document.getElementById('totalLabel').textContent=fmt(total); let _da2=document.getElementById('detteAncienneLabel'); if(_da2) _da2.textContent=fmt(detteAncienneAvantRender); let _tg=document.getElementById('totalGeneralLabel'); if(_tg) _tg.textContent=fmt(detteAncienneAvantRender+total); let _ra=document.getElementById('resteAPayerLabel'); if(_ra) _ra.textContent=fmt(detteAncienneAvantRender+dette); document.getElementById('payeLabel').textContent=fmt(isDette?paye:total); document.getElementById('detteLabel').textContent=fmt(dette); document.getElementById('emptyCart').style.display=cart.length?'none':'block'; document.getElementById('cartBody').innerHTML=cart.map((c,i)=>`<tr><td><b>${c.ProductName}</b><br><small>Stock: ${c.MaxQuantity}</small></td><td><button onclick="changeQty(${i},-1)">-</button> <input type="number" value="${c.Quantite}" min="1" max="${c.MaxQuantity}" onchange="onQty(${i},this.value)" onfocus="this.select()" style="width:60px;height:34px;text-align:center;font-weight:800;border:1.5px solid #86efac;border-radius:8px;"> <button onclick="changeQty(${i},1)">+</button></td><td><input class="prix" type="number" value="${c.PrixVente}" style="border:3px solid ${(c.PrixVente>0 && c.PrixVente<=c.MinPrice)?'#dc2626':(c.PrixVente==0?'#fcd34d':'#22c55e')};background:${(c.PrixVente>0 && c.PrixVente<=c.MinPrice)?'#fef2f2':(c.PrixVente==0?'#fefce8':'#f0fdf4')};color:${(c.PrixVente>0 && c.PrixVente<=c.MinPrice)?'#dc2626':'#000'}" onchange="onPrix(${i},this.value)" placeholder="Saisie prix..." min="${c.MinPrice}">${(c.PrixVente>0 && c.PrixVente<=c.MinPrice)?'<br><small style="font-size:10px;color:#dc2626;font-weight:800;">❌ Prix ≤ Prix achat - Ntigurishwa!</small>':''}</td><td class="fw-bold">${fmt(c.Quantite*c.PrixVente)}</td><td><button onclick="removeItem(${i})">🗑</button></td></tr>`).join(''); let al=document.getElementById('ideniAlert'); if(isDette){al.style.display='block'; let _daAl=selectedClient?getDetteAncienne(selectedClient.Id).total:0; al.textContent='⚠ IDENI: Facture actuelle '+fmt(total)+' - Payé kuri IYI facture '+fmt(paye)+(paye===0?' (Ntariha namba kuri iyi facture)':'')+' - Dette actuelle '+fmt(dette)+' - Dette ancienne '+fmt(_daAl)+' - ASIGAJE YOSE '+fmt(_daAl+dette);} else al.style.display='none';}
-function saveCart(){localStorage.setItem('facture_en_cours_v3',JSON.stringify({cart,selectedClient,selectedAgence}));}
-function viderPanier(){cart=[]; document.getElementById('montantPaye').value=0; localStorage.removeItem('facture_en_cours_v3'); renderCart();}
-function confirmerVente(){let isUser=role==='USER'; let isDette=isUser?false:document.getElementById('isDette').checked; let mode=document.getElementById('modePaiement').value; if(isUser) mode='CASH'; if(!selectedClient){alert('Hitamo client!');return;} if(!cart.length){alert('Panier vide!');return;} if(cart.some(c=>c.PrixVente<=0)){alert('Shyiramo prix yose!');return;} if(cart.some(c=>c.PrixVente<=c.MinPrice)){alert('❌ Prix vente igomba kuba > Prix achat! Hari produit prix yayo ingana canke iri musi y\'igiciro c\'ugugura (rouge) - hindura mbere yo kwemeza!');return;} let total=cart.reduce((a,c)=>a+c.Quantite*c.PrixVente,0); let paye=isDette?parseFloat(document.getElementById('montantPaye').value)||0:total; let dette=isDette?Math.max(0,total-paye):0; let numero='FAC-OFF-'+new Date().toISOString().slice(0,19).replace(/[-:T]/g,'')+'-'+Math.floor(Math.random()*90+10); let q=JSON.parse(localStorage.getItem('queue_ventes_v2')||'[]'); if(!q.some(x=>x.NumeroFacture===numero)) q.push({NumeroFacture:numero,ClientId:selectedClient.Id,AgenceId:selectedAgence?selectedAgence.Id:0,EstDette:dette>0,TotalMontant:total,CartItems:cart,CreatedBy:role,QrCodeData:mode+'|Paye:'+paye+'|Dette:'+dette+'|OFFLINE',DateCreation:new Date().toISOString()}); localStorage.setItem('queue_ventes_v2',JSON.stringify(q)); updatePending();
-document.getElementById('fNumero').textContent=numero; document.getElementById('fVendeur').textContent=role; document.getElementById('fAgence').textContent=selectedAgence?selectedAgence.Name:''; document.getElementById('fClient').textContent=selectedClient.Name; document.getElementById('fNif').textContent=selectedClient.Nif||''; document.getElementById('fTel').textContent=selectedClient.Phone||''; document.getElementById('fAdr').textContent=selectedClient.Address||''; document.getElementById('fClientId').textContent=selectedClient.Id; document.getElementById('fAgence2').textContent=selectedAgence?selectedAgence.Name:''; document.getElementById('fDate').textContent=new Date().toLocaleString('fr-FR'); document.getElementById('fMode').textContent=mode; document.getElementById('fItems').innerHTML=cart.map(c=>`<tr><td>${c.ProductName}</td><td>${c.Quantite}</td><td>${fmt(c.PrixVente)}</td><td>${fmt(c.Quantite*c.PrixVente)}</td></tr>`).join(''); document.getElementById('fTotal').textContent=fmt(total); document.getElementById('fPaye').textContent=fmt(paye); document.getElementById('fDette').textContent=fmt(dette); let _daF=selectedClient?getDetteAncienne(selectedClient.Id).total:0; let _fda=document.getElementById('fDetteAncienne'); if(_fda) _fda.textContent=fmt(_daF); let _ftd=document.getElementById('fTotalDettes'); if(_ftd) _ftd.textContent=fmt(_daF+dette); let _ftg=document.getElementById('fTotalGeneral'); if(_ftg) _ftg.textContent=fmt(_daF+dette); let _fr=document.getElementById('fResteAPayer'); if(_fr) _fr.textContent=fmt(_daF+dette); document.getElementById('fQr').textContent='QR: '+mode+'|Paye:'+paye+'|Dette:'+dette+'|OFFLINE|'+numero; document.getElementById('factureModal').style.display='block'; cart=[]; document.getElementById('montantPaye').value=0; localStorage.removeItem('facture_en_cours_v3'); renderCart();}
-function closeFacture(){document.getElementById('factureModal').style.display='none';}
-function updatePending(){let q=JSON.parse(localStorage.getItem('queue_ventes_v2')||'[]'); document.getElementById('pendingCount').textContent=q.length;}
-function syncQueue(){let q=JSON.parse(localStorage.getItem('queue_ventes_v2')||'[]'); if(!q.length){alert('Nta facture offline');return;} if(!navigator.onLine){alert('⚠ Nturi online - Garuka ONLINE kugira SYNC ikore muri page Vente (Blazor). Queue: '+q.length+' factures zibikwe.');return;} alert('🔄 SYNC: '+q.length+' factures - Fungura page /vente ONLINE, kanda SYNC, bizinjira muri DB. Ntisiba queue hano.');}
-function seedDemo(){localStorage.setItem('CACHE_AGENCES_VENTE',JSON.stringify(agences)); localStorage.setItem('CACHE_CLIENTS_VENTE',JSON.stringify(clients)); localStorage.setItem('CACHE_STOCKS_VENTE',JSON.stringify(stocks)); alert('✅ Démo chargée - Agences/Clients/Stocks'); load();}
+function renderCart(){
+  var total=0;
+  for(var i=0;i<cart.length;i++){ total+=cart[i].Quantite*cart[i].PrixVente; }
+  var isDette=document.getElementById("isDette").checked;
+  var paye=parseFloat(document.getElementById("montantPaye").value)||0;
+  if(isDette && paye>total){paye=total; document.getElementById("montantPaye").value=paye;}
+  var dette=isDette?Math.max(0,total-paye):0;
+  var detteAncienneAvantRender=selectedClient?getDetteAncienne(selectedClient.Id).total:0;
+  document.getElementById("totalLabel").textContent=fmt(total);
+  var da2=document.getElementById("detteAncienneLabel"); if(da2) da2.textContent=fmt(detteAncienneAvantRender);
+  var tg=document.getElementById("totalGeneralLabel"); if(tg) tg.textContent=fmt(detteAncienneAvantRender+total);
+  var ra=document.getElementById("resteAPayerLabel"); if(ra) ra.textContent=fmt(detteAncienneAvantRender+dette);
+  document.getElementById("payeLabel").textContent=fmt(isDette?paye:total);
+  document.getElementById("detteLabel").textContent=fmt(dette);
+  document.getElementById("emptyCart").style.display=cart.length?"none":"block";
+  var html="";
+  for(var j=0;j<cart.length;j++){
+    var c=cart[j];
+    var rouge=(c.PrixVente>0 && c.PrixVente<=c.MinPrice && c.MinPrice>0);
+    var jaune=(c.PrixVente==0);
+    var bord=rouge?"#dc2626":(jaune?"#fcd34d":"#22c55e");
+    var fond=rouge?"#fef2f2":(jaune?"#fefce8":"#f0fdf4");
+    var coul=rouge?"#dc2626":"#000";
+    var msg=rouge?"<br><small style=\"font-size:10px;color:#dc2626;font-weight:800;\">Prix inferieur ou egal Prix achat - Ntigurishwa!</small>":"";
+    html+="<tr><td><b>"+c.ProductName+"</b><br><small>Stock: "+c.MaxQuantity+"</small></td><td><button onclick=\"changeQty("+j+",-1)\">-</button> <input type=\"number\" value=\""+c.Quantite+"\" min=\"1\" max=\""+c.MaxQuantity+"\" onchange=\"onQty("+j+",this.value)\" onfocus=\"this.select()\" style=\"width:60px;height:34px;text-align:center;font-weight:800;border:1.5px solid #86efac;border-radius:8px;\"> <button onclick=\"changeQty("+j+",1)\">+</button></td><td><input class=\"prix\" type=\"number\" value=\""+c.PrixVente+"\" style=\"border:3px solid "+bord+";background:"+fond+";color:"+coul+"\" onchange=\"onPrix("+j+",this.value)\" placeholder=\"Saisie prix...\" min=\""+c.MinPrice+"\">"+msg+"</td><td class=\"fw-bold\">"+fmt(c.Quantite*c.PrixVente)+"</td><td><button onclick=\"removeItem("+j+")\">🗑</button></td></tr>";
+  }
+  document.getElementById("cartBody").innerHTML=html;
+  var al=document.getElementById("ideniAlert");
+  if(isDette){
+    al.style.display="block";
+    var daAl=selectedClient?getDetteAncienne(selectedClient.Id).total:0;
+    al.textContent="IDENI: Facture actuelle "+fmt(total)+" - Paye kuri IYI facture "+fmt(paye)+(paye===0?" (Ntariha namba kuri iyi facture)":"")+" - Dette actuelle "+fmt(dette)+" - Dette ancienne "+fmt(daAl)+" - ASIGAJE YOSE "+fmt(daAl+dette);
+  } else al.style.display="none";
+}
+function saveCart(){localStorage.setItem("facture_en_cours_v3",JSON.stringify({cart:cart,selectedClient:selectedClient,selectedAgence:selectedAgence}));}
+function viderPanier(){cart=[]; document.getElementById("montantPaye").value=0; localStorage.removeItem("facture_en_cours_v3"); renderCart();}
+function confirmerVente(){
+  var isUser=role==="USER";
+  var isDette=isUser?false:document.getElementById("isDette").checked;
+  var mode=document.getElementById("modePaiement").value;
+  if(isUser) mode="CASH";
+  if(!selectedClient){alert("Hitamo client!");return;}
+  if(!cart.length){alert("Panier vide!");return;}
+  var badPrix=false; var badAchat=false;
+  for(var i=0;i<cart.length;i++){ if(cart[i].PrixVente<=0) badPrix=true; if(cart[i].MinPrice>0 && cart[i].PrixVente<=cart[i].MinPrice) badAchat=true; }
+  if(badPrix){alert("Shyiramo prix yose!");return;}
+  if(badAchat){alert("Prix vente igomba kuba superieur a Prix achat! Hari produit prix yayo ingana canke iri musi yigiciro cugugura (rouge) - hindura mbere yo kwemeza!");return;}
+  var total=0;
+  for(var t=0;t<cart.length;t++){ total+=cart[t].Quantite*cart[t].PrixVente; }
+  var paye=isDette?parseFloat(document.getElementById("montantPaye").value)||0:total;
+  var dette=isDette?Math.max(0,total-paye):0;
+  let dateSaisie=document.getElementById('dateSaisie').value || new Date().toISOString().slice(0,10);
+let numero='FAC-OFF-'+dateSaisie.replace(/-/g,'')+'-'+new Date().toISOString().slice(11,19).replace(/:/g,'')+'-'+Math.floor(Math.random()*90+10);
+  var q=JSON.parse(localStorage.getItem("queue_ventes_v2")||"[]");
+  var deja=false;
+  for(var qq=0;qq<q.length;qq++){ if(q[qq].NumeroFacture===numero) deja=true; }
+  if(!deja) q.push({NumeroFacture:numero,ClientId:selectedClient.Id,AgenceId:selectedAgence?selectedAgence.Id:0,EstDette:dette>0,TotalMontant:total,CartItems:cart,CreatedBy:role,QrCodeData:mode+"|Paye:"+paye+"|Dette:"+dette+"|OFFLINE",DateCreation:dateSaisie+'T'+new Date().toISOString().slice(11,19)});
+  localStorage.setItem("queue_ventes_v2",JSON.stringify(q));
+  updatePending();
+  document.getElementById("fNumero").textContent=numero;
+  document.getElementById("fVendeur").textContent=role;
+  document.getElementById("fAgence").textContent=selectedAgence?selectedAgence.Name:"";
+  document.getElementById("fClient").textContent=selectedClient.Name;
+  document.getElementById("fNif").textContent=selectedClient.Nif||"";
+  document.getElementById("fTel").textContent=selectedClient.Phone||"";
+  document.getElementById("fAdr").textContent=selectedClient.Address||"";
+  document.getElementById("fClientId").textContent=selectedClient.Id;
+  document.getElementById("fAgence2").textContent=selectedAgence?selectedAgence.Name:"";
+  document.getElementById('fDate').textContent=new Date(dateSaisie).toLocaleDateString('fr-FR');
+  document.getElementById("fMode").textContent=mode;
+  var itemsHtml="";
+  for(var ii=0;ii<cart.length;ii++){ itemsHtml+="<tr><td>"+cart[ii].ProductName+"</td><td>"+cart[ii].Quantite+"</td><td>"+fmt(cart[ii].PrixVente)+"</td><td>"+fmt(cart[ii].Quantite*cart[ii].PrixVente)+"</td></tr>"; }
+  document.getElementById("fItems").innerHTML=itemsHtml;
+  document.getElementById("fTotal").textContent=fmt(total);
+  document.getElementById("fPaye").textContent=fmt(paye);
+  document.getElementById("fDette").textContent=fmt(dette);
+  var daF=selectedClient?getDetteAncienne(selectedClient.Id).total:0;
+  var fda=document.getElementById("fDetteAncienne"); if(fda) fda.textContent=fmt(daF);
+  var ftd=document.getElementById("fTotalDettes"); if(ftd) ftd.textContent=fmt(daF+dette);
+  var ftg=document.getElementById("fTotalGeneral"); if(ftg) ftg.textContent=fmt(daF+dette);
+  var fr=document.getElementById("fResteAPayer"); if(fr) fr.textContent=fmt(daF+dette);
+  document.getElementById("fQr").textContent="QR: "+mode+"|Paye:"+paye+"|Dette:"+dette+"|OFFLINE|"+numero;
+  document.getElementById("factureModal").style.display="block";
+  cart=[]; document.getElementById("montantPaye").value=0;
+  localStorage.removeItem("facture_en_cours_v3"); renderCart();
+}
+function closeFacture(){document.getElementById("factureModal").style.display="none";}
+function updatePending(){var q=JSON.parse(localStorage.getItem("queue_ventes_v2")||"[]"); document.getElementById("pendingCount").textContent=q.length;}
+function syncQueue(){
+  var q=JSON.parse(localStorage.getItem("queue_ventes_v2")||"[]");
+  if(!q.length){alert("Nta facture offline");return;}
+  if(!navigator.onLine){alert("Nturi online - Garuka ONLINE kugira SYNC ikore muri page Vente (Blazor). Queue: "+q.length+" factures zibikwe.");return;}
+  alert("SYNC: "+q.length+" factures - Fungura page /vente ONLINE, kanda SYNC, bizinjira muri DB. Ntisiba queue hano.");
+}
+document.getElementById('dateSaisie').value=new Date().toISOString().slice(0,10);
 load();
 </script></body></html>

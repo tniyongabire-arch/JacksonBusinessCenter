@@ -1,0 +1,594 @@
+﻿@page "/billettage"
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@using JacksonBusinessCenter.Services
+@inject AppDbContext Db
+@inject UserSessionService Session
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>Billettage - Caissier</PageTitle>
+
+<style>
+.billet-page{background:linear-gradient(180deg,#052e1b 0%,#064e2b 35%,#0a3d26 100%);min-height:100vh;margin:-24px;padding:20px}
+.billet-card{background:#ffffff;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.35);padding:20px;margin-bottom:18px;border-top:6px solid #16a34a}
+.billet-title{color:#fff;font-weight:800;font-size:22px;margin:0 0 4px 0}
+.billet-sub{color:#bbf7d0;font-size:13px;margin:0 0 16px 0}
+.billet-label{font-size:11px;font-weight:700;color:#14532d;text-transform:uppercase}
+.billet-input{border:1.5px solid #bbf7d0;border-radius:10px;height:40px}
+.btn-vert{background:#16a34a;color:#fff;font-weight:700;border-radius:10px;border:none;padding:10px 20px}
+.btn-rouge{background:#dc2626;color:#fff;font-weight:700;border-radius:10px;border:none;padding:6px 12px}
+.btn-jaune{background:#f59e0b;color:#fff;font-weight:700;border-radius:10px;border:none;padding:6px 12px}
+.total-box{background:#f0fdf4;border:2px solid #16a34a;border-radius:12px;padding:12px;text-align:right;font-weight:800;color:#14532d}
+.table-billet th{background:#14532d;color:#fff;font-size:12px}
+.table-billet td{font-size:13px;vertical-align:middle}
+</style>
+
+<div class="billet-page">
+@if (!EstAutorise)
+{
+    <div class="alert alert-danger">Nta burenganzira ufise kuri iyi page. - ADMIN na CAISSIER gusa.</div>
+}
+else
+{
+<h3 class="billet-title">BILLETTAGE / SAISIE MANUELLE - Amahera y'injiye</h3>
+<p class="billet-sub">
+Caissier: <b>@NomCaissier</b> |
+@if (IsAdmin)
+{
+    <span class="badge bg-warning text-dark">ADMIN - Uhindura / Ufuta igihe cose</span>
+}
+else
+{
+    <span>Uyu munsi: <b>@DateAujourdhuiTexte</b> - Uhindura ivy'uyu munsi gusa</span>
+}
+</p>
+
+<div class="billet-card" @key="FormVersion">
+    <h5 style="color:#14532d;font-weight:800;">Saisie</h5>
+    <div class="alert alert-warning py-1" style="font-size:12px;">DEBUG Hindura - Form.Id = <b>@Form.Id</b> | Date = <b>@DateFormTexte</b> | Total = <b>@(Form.TotalGeneral.ToString("N0"))</b> | CASH = <b>@(Form.MontantCash.ToString("N0"))</b></div>
+    <div class="row">
+        <div class="col-md-3"><label class="billet-label">Agence</label>
+            <select class="form-control billet-input" @bind="Form.AgenceId">
+                @foreach (var a in Agences) { <option value="@a.Id">@a.Name</option> }
+            </select>
+        </div>
+        <div class="col-md-3"><label class="billet-label">Date</label><input type="date" class="form-control billet-input" @bind="Form.DateJour" /></div>
+        <div class="col-md-6"><label class="billet-label">Note</label><input class="form-control billet-input" @bind="Form.Note" placeholder="Ex: Vente du jour..." /></div>
+    </div>
+    <h6 class="mt-3" style="color:#14532d;font-weight:800;">Billettage - Umubare wa buri billet</h6>
+    <div class="row">
+        <div class="col-md-2"><label class="billet-label">10 000</label><input type="number" class="form-control billet-input" @bind="Form.B10000" min="0" /></div>
+        <div class="col-md-2"><label class="billet-label">5 000</label><input type="number" class="form-control billet-input" @bind="Form.B5000" min="0" /></div>
+        <div class="col-md-2"><label class="billet-label">2 000</label><input type="number" class="form-control billet-input" @bind="Form.B2000" min="0" /></div>
+        <div class="col-md-2"><label class="billet-label">1 000</label><input type="number" class="form-control billet-input" @bind="Form.B1000" min="0" /></div>
+        <div class="col-md-2"><label class="billet-label">500</label><input type="number" class="form-control billet-input" @bind="Form.B500" min="0" /></div>
+        <div class="col-md-2"><label class="billet-label">200</label><input type="number" class="form-control billet-input" @bind="Form.B200" min="0" /></div>
+        <div class="col-md-2"><label class="billet-label">100</label><input type="number" class="form-control billet-input" @bind="Form.B100" min="0" /></div>
+    </div>
+    <div class="total-box mt-2">Total Billettage: @(Form.TotalBillettage.ToString("N0")) BIF</div>
+    <h6 class="mt-3" style="color:#14532d;font-weight:800;">Saisie manuelle - Ayandi mahera yinjiye</h6>
+    <div class="row">
+        <div class="col-md-4"><label class="billet-label">CASH</label><input type="number" class="form-control billet-input" @bind="Form.MontantCash" min="0" /></div>
+        <div class="col-md-4"><label class="billet-label">MOBILE MONEY</label><input type="number" class="form-control billet-input" @bind="Form.MontantMobileMoney" min="0" /></div>
+        <div class="col-md-4"><label class="billet-label">BANQUE</label><input type="number" class="form-control billet-input" @bind="Form.MontantBanque" min="0" /></div>
+    </div>
+    <div class="total-box mt-2" style="font-size:16px;">TOTAL GENERAL: @(Form.TotalGeneral.ToString("N0")) BIF</div>
+    <div style="text-align:center;margin-top:20px;">
+    <button type="button" class="btn-vert" @onclick="Enregistrer" style="width:80%;max-width:520px;height:60px;font-size:20px;font-weight:800;border-radius:16px;">@(Form.Id == 0 ? "BIKA" : "HINDURA")</button>
+    </div>
+    @if (Form.Id != 0)
+    {
+        <button type="button" class="btn btn-secondary ms-2" style="border-radius:10px;" @onclick="AnnulerEdition">Annuler - Guheba Hindura</button>
+    }
+    @if (!string.IsNullOrEmpty(Message)) { <div class="alert alert-info mt-2">@Message</div> }
+</div>
+
+<div class="billet-card" style="border-top:6px solid #0ea5e9;">
+    <h5 style="color:#0c4a6e;font-weight:800;">CAISSIER YINJIJE MURI BILLETTAGE - UYU MUNSI GUSA - @DateAujourdhuiTexte</h5>
+    <div class="row mt-3">
+        <div class="col-md-4"><div style="background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#0c4a6e;">BILLETS (Billettage)</div><div style="font-size:20px;font-weight:800;color:#0c4a6e;">@(TotalBilletsPeriode.ToString("N0")) BIF</div></div></div>
+        <div class="col-md-4"><div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#14532d;">CASH SAISIE MANUELLE</div><div style="font-size:20px;font-weight:800;color:#14532d;">@(TotalCashSaisiePeriode.ToString("N0")) BIF</div></div></div>
+        <div class="col-md-4"><div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#92400e;">TOTAL CASH PHYSIQUE</div><div style="font-size:22px;font-weight:800;color:#92400e;">@(CashBillettageTotal.ToString("N0")) BIF</div><small style="color:#92400e;">Billets + Cash saisie</small></div></div>
+    </div>
+</div>
+
+<div class="billet-card" style="border-top:6px solid #dc2626;">
+    <h5 style="color:#991b1b;font-weight:800;">COMPARAISON - CASH MURI CAISSE</h5>
+    @if (IsAdmin)
+    {
+    <div class="row mt-3">
+        <div class="col-md-3"><div style="background:#f0fdf4;border:1.5px solid #16a34a;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#14532d;">CASH VENTES (Dashboard)</div><div style="font-size:20px;font-weight:800;color:#14532d;">@(CashFacturesCash.ToString("N0")) BIF</div></div></div>
+        <div class="col-md-3"><div style="background:#eff6ff;border:1.5px solid #3b82f6;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#1e40af;">CASH BARISHE AMADENI (Dashboard)</div><div style="font-size:20px;font-weight:800;color:#1e40af;">@(CashAmadeniYarishwe.ToString("N0")) BIF</div></div></div>
+        <div class="col-md-3"><div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#991b1b;">DEPENSES (Dashboard)</div><div style="font-size:20px;font-weight:800;color:#991b1b;">@(DepensesPeriode.ToString("N0")) BIF</div></div></div>
+        <div class="col-md-3"><div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#92400e;">CAISSE ASIGAYE (DASHBOARD)</div><div style="font-size:20px;font-weight:800;color:#92400e;">@(CashCaisseAttendu.ToString("N0")) BIF</div></div></div>
+    </div>
+    <div class="row mt-2">
+        <div class="col-md-4"><div style="background:#f0fdf4;border:1.5px solid #16a34a;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#14532d;">CASH MURI BILLETTAGE (Caissier)</div><div style="font-size:20px;font-weight:800;color:#14532d;">@(CashBillettageTotal.ToString("N0")) BIF</div></div></div>
+        <div class="col-md-4"><div style="background:#eff6ff;border:1.5px solid #3b82f6;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#1e40af;">CAISSE ASIGAYE (DASHBOARD)</div><div style="font-size:20px;font-weight:800;color:#1e40af;">@(CashCaisseAttendu.ToString("N0")) BIF</div></div></div>
+        <div class="col-md-4"><div style="background:@(Difference == 0 ? "#f0fdf4" : "#fef2f2");border:2px solid @(Difference == 0 ? "#16a34a" : "#dc2626");border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:@(Difference == 0 ? "#14532d" : "#991b1b");">DIFFERENCE</div><div style="font-size:22px;font-weight:800;color:@(Difference == 0 ? "#14532d" : "#dc2626");">@(Difference.ToString("N0")) BIF</div><small style="color:#64748b;">Billettage - Caisse (Dashboard)</small></div></div>
+    </div>
+    }
+    else
+    {
+        <p style="font-size:13px;color:#64748b;text-align:center;">Kanda CONFIRMER kugira wemeze ko mahera ari muri caisse.</p>
+    }
+    <div style="text-align:center;margin-top:16px;">
+        <button type="button" class="btn-vert" @onclick="DemanderConfirmationCaisse" style="height:52px;font-size:17px;font-weight:800;border-radius:14px;padding:0 32px;">CONFIRMER - Cash zihuye?</button>
+    </div>
+    @if (ComparaisonConfirmee)
+    {
+        if (IsAdmin)
+        {
+            if (Difference == 0)
+            {
+                <div class="alert alert-success mt-3" style="font-size:16px;font-weight:800;text-align:center;">CASH ZIHUYE - Billettage (@(CashBillettageTotal.ToString("N0")) BIF) = Caisse Dashboard (@(CashCaisseAttendu.ToString("N0")) BIF)</div>
+            }
+            else if (Difference < 0)
+            {
+                <div class="alert alert-danger mt-3" style="font-size:16px;font-weight:800;text-align:center;">CASH NTZIHUYE - MANQUANT: @(Manquant.ToString("N0")) BIF<br/><small style="font-weight:400;">Billettage: @(CashBillettageTotal.ToString("N0")) | Caisse Dashboard: @(CashCaisseAttendu.ToString("N0"))</small></div>
+            }
+            else
+            {
+                <div class="alert alert-warning mt-3" style="font-size:16px;font-weight:800;text-align:center;">CASH NTIZIHUYE - SURPLUS: @(Difference.ToString("N0")) BIF<br/><small style="font-weight:400;">Billettage: @(CashBillettageTotal.ToString("N0")) | Caisse Dashboard: @(CashCaisseAttendu.ToString("N0"))</small></div>
+            }
+        }
+        else
+        {
+            if (Difference == 0)
+            {
+                <div class="alert alert-success mt-3" style="font-size:16px;font-weight:800;text-align:center;">CASH ZIHUYE - Vyemejwe</div>
+            }
+            else if (Difference < 0)
+            {
+                <div class="alert alert-danger mt-3" style="font-size:16px;font-weight:800;text-align:center;">CASH NTZIHUYE - MANQUANT</div>
+            }
+            else
+            {
+                <div class="alert alert-warning mt-3" style="font-size:16px;font-weight:800;text-align:center;">CASH NTZIHUYE - SURPLUS</div>
+            }
+        }
+    }
+    @if (!string.IsNullOrEmpty(MessageComparaison)) { <div class="alert alert-info mt-2" style="text-align:center;">@MessageComparaison</div> }
+</div>
+
+@if (IsAdmin)
+{
+<div class="billet-card" style="border-top:6px solid #dc2626;">
+    <h5 style="color:#991b1b;font-weight:800;">MANQUANT NA BILLETTAGE - KU MUSI KU MUSI</h5>
+    <p style="font-size:12px;color:#64748b;">Twisunze dates wahisemo hejuru: Kuva @DateDebut.ToString("dd/MM/yyyy") gushika @DateFin.ToString("dd/MM/yyyy")</p>
+    <div class="row mb-3" style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:12px;padding:12px;margin:0;">
+        <div class="col-md-4">
+            <label class="billet-label">Hitamwo date kanaka</label>
+            <input type="date" class="form-control billet-input" @bind="FiltreDateManquant" />
+        </div>
+        <div class="col-md-4">
+            <label class="billet-label">&nbsp;</label>
+            <button type="button" class="btn-vert w-100" @onclick="() => StateHasChanged()">Raba iyo date</button>
+        </div>
+        <div class="col-md-4">
+            <label class="billet-label">&nbsp;</label>
+            <button type="button" class="btn btn-secondary w-100" style="border-radius:10px;font-weight:700;" @onclick="() => { FiltreDateManquant = null; StateHasChanged(); }">Raba vyose</button>
+        </div>
+    </div>
+    @if (FiltreDateManquant != null)
+    {
+        <div class="alert alert-info py-1" style="font-size:13px;">Urimo kuraba date kanaka: <b>@FiltreDateManquant.Value.ToString("dd/MM/yyyy")</b> — Manquant: <b>@(TotalManquantFiltre.ToString("N0")) BIF</b> | Surplus: <b>@(TotalSurplusFiltre.ToString("N0")) BIF</b></div>
+    }
+    <div class="row mt-2 mb-3">
+        <div class="col-md-6"><div style="background:#fef2f2;border:2px solid #dc2626;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#991b1b;">TOTAL MANQUANT - PERIODE</div><div style="font-size:22px;font-weight:800;color:#dc2626;">@(TotalManquantPeriode.ToString("N0")) BIF</div></div></div>
+        <div class="col-md-6"><div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:12px;padding:12px;text-align:center;"><div style="font-size:11px;font-weight:800;color:#92400e;">TOTAL SURPLUS - PERIODE</div><div style="font-size:22px;font-weight:800;color:#92400e;">@(TotalSurplusPeriode.ToString("N0")) BIF</div></div></div>
+    </div>
+    <table class="table table-bordered table-billet">
+        <thead><tr><th>Date</th><th>Caissier</th><th>Billettage (Caissier)</th><th>Caisse Attendu (Dashboard)</th><th>Difference</th><th>Manquant</th><th>Surplus</th><th>Statut</th></tr></thead>
+        <tbody>
+            @foreach (var m in ListeManquantFiltre.OrderByDescending(x => x.DateJour))
+            {
+                <tr style="background:@(m.Difference == 0 ? "#f0fdf4" : (m.Difference < 0 ? "#fef2f2" : "#fffbeb"));">
+                    <td><b>@(m.DateJour.ToString("dd/MM/yyyy"))</b></td>
+                    <td>@m.Caissier</td>
+                    <td>@(m.Billettage.ToString("N0"))</td>
+                    <td>@(m.CaisseAttendu.ToString("N0"))</td>
+                    <td style="font-weight:800;color:@(m.Difference == 0 ? "#14532d" : (m.Difference < 0 ? "#dc2626" : "#92400e"));">@(m.Difference.ToString("N0"))</td>
+                    <td style="font-weight:800;color:#dc2626;">@(m.Manquant == 0 ? "-" : m.Manquant.ToString("N0"))</td>
+                    <td style="font-weight:800;color:#92400e;">@(m.Surplus == 0 ? "-" : m.Surplus.ToString("N0"))</td>
+                    <td><span class="badge @(m.Statut == "ZIHUYE" ? "bg-success" : (m.Statut == "MANQUANT" ? "bg-danger" : "bg-warning text-dark"))">@m.Statut</span></td>
+                </tr>
+            }
+            @if (ListeManquantFiltre.Count == 0)
+            {
+                <tr><td colspan="8" style="text-align:center;color:#64748b;">Nta billettage / nta vente kuri iyi date.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+}
+
+<div class="billet-card">
+    <h5 style="color:#14532d;font-weight:800;">Kureba - A partir des dates</h5>
+    @if (IsAdmin)
+    {
+        <div class="mb-2"><button type="button" class="btn btn-warning" style="border-radius:10px;font-weight:800;" @onclick="VoirAujourdHui">Raba UYU MUNSI GUSA</button></div>
+    }
+    <div class="row mb-2">
+        <div class="col-md-3"><label class="billet-label">Kuva</label><input type="date" class="form-control billet-input" @bind="DateDebut" /></div>
+        <div class="col-md-3"><label class="billet-label">Gushika</label><input type="date" class="form-control billet-input" @bind="DateFin" /></div>
+        @if (IsAdmin)
+        {
+        <div class="col-md-3"><label class="billet-label">Agence</label>
+            <select class="form-control billet-input" @bind="FiltreAgence">
+                <option value="0">Ibihe vyose</option>
+                @foreach (var a in Agences) { <option value="@a.Id">@a.Name</option> }
+            </select>
+        </div>
+        <div class="col-md-2"><label class="billet-label">&nbsp;</label><button type="button" class="btn-vert w-100" @onclick="Charger">Raba</button></div>
+        }
+    </div>
+    <table class="table table-bordered table-billet">
+        <thead><tr><th>Date</th><th>Agence</th><th>Caissier</th><th>Billettage</th><th>Cash</th><th>Mobile</th><th>Banque</th><th>Total</th><th>Action</th></tr></thead>
+        <tbody>
+            @foreach (var b in Liste)
+            {
+                var editable = IsAdmin || b.DateJour.Date == AujourdHuiBujumbura;
+                <tr>
+                    <td>@(b.DateJour.ToString("dd/MM/yyyy"))</td>
+                    <td>@b.AgenceNom</td>
+                    <td>@b.Caissier</td>
+                    <td>@(b.TotalBillettage.ToString("N0"))</td>
+                    <td>@(b.MontantCash.ToString("N0"))</td>
+                    <td>@(b.MontantMobileMoney.ToString("N0"))</td>
+                    <td>@(b.MontantBanque.ToString("N0"))</td>
+                    <td><b>@(b.TotalGeneral.ToString("N0"))</b></td>
+                    <td>
+                        @if (editable)
+                        {
+                            <button type="button" class="btn-jaune btn-sm" @onclick="() => ChargerPourEdition(b)">Hindura</button>
+                            <button type="button" class="btn-rouge btn-sm" @onclick="() => DemanderSuppression(b)">Futa</button>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Ejo - Ntibihinduka</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="total-box">TOTAL PERIODE: @(Liste.Sum(x => x.TotalGeneral).ToString("N0")) BIF</div>
+</div>
+}
+</div>
+
+@if (ASupprimer != null)
+{
+    <div style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999;">
+        <div style="background:#fff;border-radius:16px;padding:24px;max-width:420px;width:90%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5);">
+            <div style="font-size:40px;">!</div>
+            <h5 style="color:#991b1b;font-weight:800;">Uraremeza gufuta?</h5>
+            <p style="font-size:14px;">Billettage ya <b>@(ASupprimer.DateJour.ToString("dd/MM/yyyy"))</b><br />Agence: <b>@ASupprimer.AgenceNom</b><br />Total: <b>@(ASupprimer.TotalGeneral.ToString("N0")) BIF</b><br />Iki gikorwa ntigisubirwaho.</p>
+            <div style="display:flex;gap:10px;justify-content:center;">
+                <button type="button" class="btn-rouge" @onclick="ConfirmerSuppression">Ego, Futa</button>
+                <button type="button" class="btn btn-secondary" style="border-radius:10px;" @onclick="AnnulerSuppression">Annuler</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (AMontreConfirmationCaisse)
+{
+    <div style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999;">
+        <div style="background:#fff;border-radius:16px;padding:24px;max-width:460px;width:90%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5);">
+            <div style="font-size:40px;">!</div>
+            <h5 style="color:#991b1b;font-weight:800;">Uraremeza?</h5>
+            <p style="font-size:15px;">Uremeza neza kwayo mahera arayo nyene ari muri caisse?</p>
+            @if (IsAdmin)
+            {
+            <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:12px;padding:12px;text-align:left;font-size:14px;margin-bottom:6px;">
+                <div>Date: <b>@DateAujourdhuiTexte</b></div>
+                <div>Caissier: <b>@NomCaissier</b></div>
+                <div>Billettage (Caissier): <b>@(CashBillettageTotal.ToString("N0")) BIF</b></div>
+                @if (Difference < 0)
+                {
+                    <div style="color:#dc2626;font-weight:800;">MANQUANT: @(Manquant.ToString("N0")) BIF</div>
+                }
+                else if (Difference > 0)
+                {
+                    <div style="color:#92400e;font-weight:800;">SURPLUS: @(Difference.ToString("N0")) BIF</div>
+                }
+                else
+                {
+                    <div style="color:#14532d;font-weight:800;">CASH ZIHUYE</div>
+                }
+            </div>
+            }
+            else
+            {
+                <p style="font-size:13px;color:#64748b;">Date: <b>@DateAujourdhuiTexte</b> — Caissier: <b>@NomCaissier</b></p>
+            }
+            <p style="font-size:12px;color:#64748b;">Iki gikorwa kiremeza ko wagenzuye amahera ari muri caisse.</p>
+            <div style="display:flex;gap:10px;justify-content:center;">
+                <button type="button" class="btn-vert" style="padding:10px 22px;font-size:15px;" @onclick="ConfirmerComparaisonApres">Ego, Emeza</button>
+                <button type="button" class="btn btn-secondary" style="border-radius:10px;" @onclick="AnnulerConfirmationCaisse">Annuler</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool EstAutorise = false;
+    private bool IsAdmin = false;
+    private string NomCaissier = "";
+    private List<Agence> Agences = new();
+    private List<BillettageJournalier> Liste = new();
+    private BillettageJournalier Form = new();
+    private BillettageJournalier? ASupprimer = null;
+    private bool AMontreConfirmationCaisse = false;
+    private DateTime DateDebut = DateTime.UtcNow.AddHours(2).Date;
+    private DateTime DateFin = DateTime.UtcNow.AddHours(2).Date;
+    private int FiltreAgence = 0;
+    private string Message = "";
+    private int FormVersion = 0;
+    private decimal TotalBilletsPeriode = 0;
+    private decimal TotalCashSaisiePeriode = 0;
+    private decimal CashBillettageTotal = 0;
+    private decimal CashFacturesCash = 0;
+    private decimal CashAmadeniYarishwe = 0;
+    private decimal DepensesPeriode = 0;
+    private decimal CashCaisseAttendu = 0;
+    private decimal Difference => CashBillettageTotal - CashCaisseAttendu;
+    private decimal Manquant => Difference < 0 ? -Difference : 0;
+    private bool ComparaisonConfirmee = false;
+    private string MessageComparaison = "";
+    private static DateTime AujourdHuiBujumbura => DateTime.UtcNow.AddHours(2).Date;
+    private string DateAujourdhuiTexte => AujourdHuiBujumbura.ToString("dd/MM/yyyy");
+    private string DateFormTexte => Form.DateJour.ToString("dd/MM/yyyy");
+    private bool PeutModifier(DateTime d) => IsAdmin || d.Date == AujourdHuiBujumbura;
+    private List<HistoriqueManquant> ListeManquant = new();
+    private decimal TotalManquantPeriode => ListeManquant.Sum(x => x.Manquant);
+    private decimal TotalSurplusPeriode => ListeManquant.Sum(x => x.Surplus);
+    private DateTime? FiltreDateManquant = null;
+    private List<HistoriqueManquant> ListeManquantFiltre => FiltreDateManquant == null ? ListeManquant : ListeManquant.Where(x => x.DateJour.Date == FiltreDateManquant.Value.Date).ToList();
+    private decimal TotalManquantFiltre => ListeManquantFiltre.Sum(x => x.Manquant);
+    private decimal TotalSurplusFiltre => ListeManquantFiltre.Sum(x => x.Surplus);
+
+    private class HistoriqueManquant
+    {
+        public DateTime DateJour { get; set; }
+        public string Caissier { get; set; } = "";
+        public decimal Billettage { get; set; }
+        public decimal CaisseAttendu { get; set; }
+        public decimal Difference => Billettage - CaisseAttendu;
+        public decimal Manquant => Difference < 0 ? -Difference : 0;
+        public decimal Surplus => Difference > 0 ? Difference : 0;
+        public string Statut => Difference == 0 ? "ZIHUYE" : (Difference < 0 ? "MANQUANT" : "SURPLUS");
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var role = (Session.GetEffectiveRole() ?? "").ToUpper();
+        var username = Session.GetEffectiveUsername() ?? "";
+        if (!string.IsNullOrWhiteSpace(username))
+        {
+            try
+            {
+                var uLow = username.Trim().ToLower();
+                var uDb = await Db.Utilisateurs.AsNoTracking().FirstOrDefaultAsync(x => x.Username.ToLower() == uLow || (x.FullName != null && x.FullName.ToLower() == uLow) || (x.FullName != null && x.FullName.ToLower().Contains(uLow)));
+                if (uDb != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(uDb.Role)) role = uDb.Role.ToUpper();
+                    else if (uDb.Id == 1) role = "ADMIN";
+                    username = uDb.Username ?? username;
+                }
+            }
+            catch { }
+        }
+        if (string.IsNullOrWhiteSpace(role))
+        {
+            try
+            {
+                var adminDb = await Db.Utilisateurs.AsNoTracking().FirstOrDefaultAsync(x => x.Role.ToUpper().Contains("ADMIN")) ?? await Db.Utilisateurs.AsNoTracking().FirstOrDefaultAsync(x => x.Id == 1);
+                if (adminDb != null) { role = "ADMIN"; if (string.IsNullOrWhiteSpace(username)) username = adminDb.Username ?? ""; }
+            }
+            catch { }
+        }
+        IsAdmin = role.Contains("ADMIN");
+        EstAutorise = IsAdmin || role.Contains("CAISS");
+        if (!EstAutorise) return;
+        NomCaissier = username;
+        Agences = await Db.Agences.AsNoTracking().ToListAsync();
+        Form.AgenceId = Agences.FirstOrDefault()?.Id ?? 0;
+        Form.DateJour = AujourdHuiBujumbura;
+        Form.Caissier = NomCaissier;
+        await Charger();
+    }
+
+    private string NettoyerQr(Facture f) { var q = f.QrCodeData ?? ""; if (q.StartsWith("SYNC:")) { var idx = q.IndexOf("|"); if (idx >= 0) q = q.Substring(idx + 1); } return q; }
+    private decimal ParseDecimal(string s) { if (string.IsNullOrWhiteSpace(s)) return 0; s = s.Trim().Replace(",", "."); decimal.TryParse(s, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v); return v; }
+    private string GetModeNormalise(Facture f) { var q = NettoyerQr(f); var brut = q.Contains("|") ? q.Split("|")[0].Trim() : q.Trim(); if (string.IsNullOrWhiteSpace(brut)) return "CASH"; brut = brut.ToUpperInvariant(); if (brut == "MOBILE_MONEY") return "MOBILE MONEY"; if (brut == "BANK") return "BANQUE"; if (brut == "AIRTEL_MONEY") return "AIRTEL MONEY"; return brut; }
+    private string CatMode(string mode) { if (mode == "CASH") return "CASH"; if (mode == "MOBILE MONEY" || mode == "AIRTEL MONEY" || mode == "LUMICASH") return "MOBILE"; if (mode == "BANQUE" || mode == "BIJE" || mode == "BANCOBU" || mode == "COOPEC") return "BANQUE"; return "AUTRES"; }
+    private decimal GetPayeFacture(Facture f) { if (!f.EstDette) return f.TotalMontant; decimal paye = 0; if (!string.IsNullOrEmpty(f.QrCodeData) && NettoyerQr(f).Contains("Paye:")) { try { var part = NettoyerQr(f).Split("Paye:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal p)) paye = p; } catch { } } return paye; }
+    private decimal GetResteDette(Facture f) { if (f.EstDette) return f.TotalMontant - GetPayeFacture(f); return 0; }
+    private DateTime GetDatePaiement(Facture f) { var q = NettoyerQr(f); if (q.Contains("Date:")) { try { var part = q.Split("Date:")[1].Split("|")[0].Trim(); if (DateTime.TryParse(part, out var d)) return d; } catch { } } return f.DateFacture; }
+    private bool ADatePaiementSepare(Facture f) { var q = NettoyerQr(f); if (!q.Contains("Date:")) return false; try { var part = q.Split("Date:")[1].Split("|")[0].Trim(); if (DateTime.TryParse(part, out var d)) return Math.Abs((d - f.DateFacture).TotalMinutes) > 1; } catch { } return false; }
+    private bool APaiementDette(Facture f) { if (!f.EstDette) return false; var paye = GetPayeFacture(f); if (paye <= 0) return false; var q = NettoyerQr(f); if (f.EstDette) return true; if (ADatePaiementSepare(f)) return true; if (q.Contains("Dette:")) { try { var detteQr = ParseDecimal(q.Split("Dette:")[1].Split("|")[0]); if (detteQr > 0) return true; } catch { } } return false; }
+    private bool EstDansPeriode(DateTime d) { var dt = d.Date; return dt >= DateDebut.Date && dt <= DateFin.Date; }
+    private bool EstAgenceFacture(Facture f, Dictionary<int,int> stockAgence, int agenceCiblee) { if (agenceCiblee == 0) return true; if (f.AgenceId == agenceCiblee) return true; if (f.FactureItems != null) { foreach (var fi in f.FactureItems) { if (stockAgence.TryGetValue(fi.AgenceStockId, out var ag) && ag == agenceCiblee) return true; } } return false; }
+    private int? GetDepenseAgenceId(object d) { try { var prop = d.GetType().GetProperty("AgenceId"); if (prop == null) return null; var v = prop.GetValue(d); if (v == null) return null; return Convert.ToInt32(v); } catch { return null; } }
+
+    private async Task ChargerComparaison()
+    {
+        var billettageUyuMunsi = await Db.Billettages.AsNoTracking().Where(b => b.DateJour.Date == AujourdHuiBujumbura && (FiltreAgence == 0 || b.AgenceId == FiltreAgence)).ToListAsync();
+        TotalBilletsPeriode = billettageUyuMunsi.Sum(x => x.TotalBillettage);
+        TotalCashSaisiePeriode = billettageUyuMunsi.Sum(x => x.MontantCash);
+        CashBillettageTotal = TotalBilletsPeriode + TotalCashSaisiePeriode;
+        CashFacturesCash = 0; CashAmadeniYarishwe = 0; DepensesPeriode = 0; CashCaisseAttendu = 0;
+        try
+        {
+            var toutesFactures = await Db.Factures.AsNoTracking().Include(f => f.FactureItems).ToListAsync();
+            var stocks = await Db.AgenceStocks.AsNoTracking().ToListAsync();
+            var stockAgence = stocks.ToDictionary(s => s.Id, s => s.AgenceId);
+            var factures = toutesFactures.Where(f => EstAgenceFacture(f, stockAgence, FiltreAgence)).ToList();
+            decimal cashVentesSeules = 0; decimal dettesPayeesCash = 0;
+            foreach (var f in factures)
+            {
+                var payeTotal = GetPayeFacture(f); var mode = GetModeNormalise(f); var cat = CatMode(mode); var datePaiement = GetDatePaiement(f);
+                bool aPaiementDette = APaiementDette(f); bool venteDansPeriode = EstDansPeriode(f.DateFacture); bool paiementDetteDansPeriode = aPaiementDette && EstDansPeriode(datePaiement); bool ventePayeDansPeriode = (!aPaiementDette) && venteDansPeriode;
+                if (paiementDetteDansPeriode && cat == "CASH") dettesPayeesCash += payeTotal;
+                if (ventePayeDansPeriode && cat == "CASH") cashVentesSeules += payeTotal;
+            }
+            CashFacturesCash = cashVentesSeules; CashAmadeniYarishwe = dettesPayeesCash;
+            try { var depenses = await Db.Depenses.AsNoTracking().ToListAsync(); var depensesFiltrees = depenses.Where(d => FiltreAgence == 0 || GetDepenseAgenceId(d) == null || GetDepenseAgenceId(d) == FiltreAgence).ToList(); DepensesPeriode = depensesFiltrees.Where(d => EstDansPeriode(d.DateDepense)).Sum(d => d.Montant); } catch { DepensesPeriode = 0; }
+            CashCaisseAttendu = (cashVentesSeules + dettesPayeesCash) - DepensesPeriode;
+        }
+        catch { CashFacturesCash = 0; CashAmadeniYarishwe = 0; DepensesPeriode = 0; CashCaisseAttendu = 0; }
+    }
+
+    private async Task ChargerManquantParDate()
+    {
+        ListeManquant = new();
+        try
+        {
+            var toutesFactures = await Db.Factures.AsNoTracking().Include(f => f.FactureItems).ToListAsync();
+            var stocks = await Db.AgenceStocks.AsNoTracking().ToListAsync();
+            var stockAgence = stocks.ToDictionary(s => s.Id, s => s.AgenceId);
+            var factures = toutesFactures.Where(f => EstAgenceFacture(f, stockAgence, FiltreAgence)).ToList();
+            var depensesToutes = new List<Depense>();
+            try { depensesToutes = await Db.Depenses.AsNoTracking().ToListAsync(); } catch { }
+            var billettagesTous = await Db.Billettages.AsNoTracking().Where(b => b.DateJour.Date >= DateDebut.Date && b.DateJour.Date <= DateFin.Date && (FiltreAgence == 0 || b.AgenceId == FiltreAgence)).ToListAsync();
+            for (var d = DateDebut.Date; d <= DateFin.Date; d = d.AddDays(1))
+            {
+                var billetDuJour = billettagesTous.Where(b => b.DateJour.Date == d).ToList();
+                decimal billettageJour = billetDuJour.Sum(x => x.TotalBillettage + x.MontantCash);
+                string caissierJour = billetDuJour.FirstOrDefault()?.Caissier ?? "";
+                decimal ventesCashJour = 0;
+                decimal dettesCashJour = 0;
+                foreach (var f in factures)
+                {
+                    var payeTotal = GetPayeFacture(f);
+                    var cat = CatMode(GetModeNormalise(f));
+                    if (cat != "CASH") continue;
+                    bool aPaiementDette = APaiementDette(f);
+                    if (aPaiementDette && GetDatePaiement(f).Date == d) dettesCashJour += payeTotal;
+                    else if (!aPaiementDette && f.DateFacture.Date == d) ventesCashJour += payeTotal;
+                }
+                var depensesJour = depensesToutes.Where(x => x.DateDepense.Date == d && (FiltreAgence == 0 || GetDepenseAgenceId(x) == null || GetDepenseAgenceId(x) == FiltreAgence)).Sum(x => x.Montant);
+                decimal attenduJour = (ventesCashJour + dettesCashJour) - depensesJour;
+                if (billetDuJour.Count == 0 && attenduJour == 0) continue;
+                ListeManquant.Add(new HistoriqueManquant { DateJour = d, Caissier = caissierJour, Billettage = billettageJour, CaisseAttendu = attenduJour });
+            }
+        }
+        catch { ListeManquant = new(); }
+    }
+
+    private async Task DemanderConfirmationCaisse()
+    {
+        if (!EstAutorise) { MessageComparaison = "Nta burenganzira ufise."; return; }
+        await ChargerComparaison();
+        AMontreConfirmationCaisse = true;
+        StateHasChanged();
+    }
+
+    private void AnnulerConfirmationCaisse()
+    {
+        AMontreConfirmationCaisse = false;
+        MessageComparaison = "Guhebe - Ntiwemeje.";
+        StateHasChanged();
+    }
+
+    private void ConfirmerComparaisonApres()
+    {
+        AMontreConfirmationCaisse = false;
+        ComparaisonConfirmee = true;
+        if (IsAdmin)
+        {
+            if (Difference == 0) MessageComparaison = "Vyemejwe na " + NomCaissier + " - Cash zihuye: " + CashBillettageTotal.ToString("N0") + " BIF.";
+            else if (Difference < 0) MessageComparaison = "Vyemejwe na " + NomCaissier + " ";
+            else MessageComparaison = "Vyemejwe na " + NomCaissier + "  " ;
+        }
+        else
+        {
+            if (Difference == 0) MessageComparaison = "Vyemejwe - Cash zihuye.";
+            else if (Difference < 0) MessageComparaison = "Vyemejwe - MANQUANT.";
+            else MessageComparaison = "Vyemejwe - SURPLUS.";
+        }
+        StateHasChanged();
+    }
+
+    private async Task Charger()
+    {
+        var q = Db.Billettages.AsNoTracking().Where(b => b.DateJour.Date >= DateDebut.Date && b.DateJour.Date <= DateFin.Date);
+        if (FiltreAgence != 0) q = q.Where(b => b.AgenceId == FiltreAgence);
+        Liste = await q.OrderByDescending(b => b.DateJour).ToListAsync();
+        ComparaisonConfirmee = false; MessageComparaison = ""; await ChargerComparaison(); await ChargerManquantParDate();
+    }
+
+    private async Task VoirAujourdHui() { DateDebut = AujourdHuiBujumbura; DateFin = AujourdHuiBujumbura; Form.DateJour = AujourdHuiBujumbura; await Charger(); }
+
+    private void CopierFormVers(BillettageJournalier cible)
+    {
+        cible.DateJour = Form.DateJour; cible.AgenceId = Form.AgenceId; cible.AgenceNom = Agences.FirstOrDefault(a => a.Id == Form.AgenceId)?.Name ?? ""; cible.Caissier = NomCaissier;
+        cible.B10000 = Form.B10000; cible.B5000 = Form.B5000; cible.B2000 = Form.B2000; cible.B1000 = Form.B1000; cible.B500 = Form.B500; cible.B200 = Form.B200; cible.B100 = Form.B100;
+        cible.MontantCash = Form.MontantCash; cible.MontantMobileMoney = Form.MontantMobileMoney; cible.MontantBanque = Form.MontantBanque; cible.Note = Form.Note;
+    }
+
+    private async Task Enregistrer()
+    {
+        if (!PeutModifier(Form.DateJour)) { Message = "Ushobora kwandika / guhindura ivy'uyu munsi gusa."; return; }
+        var dateSauvegardee = Form.DateJour.Date; var agenceGardee = Form.AgenceId;
+        try
+        {
+            Db.ChangeTracker.Clear();
+            if (Form.Id == 0) { var nouveau = new BillettageJournalier(); CopierFormVers(nouveau); Db.Billettages.Add(nouveau); }
+            else
+            {
+                var existant = await Db.Billettages.FirstOrDefaultAsync(x => x.Id == Form.Id);
+                if (existant == null) { Message = "Ligne ntikiboneka muri DB."; return; }
+                CopierFormVers(existant);
+                Db.Entry(existant).State = EntityState.Modified;
+            }
+            await Db.SaveChangesAsync(); Message = "Vyabitswe!";
+        }
+        catch (Exception ex) { Message = "Erreur kubika: " + ex.Message; return; }
+        DateDebut = dateSauvegardee; DateFin = dateSauvegardee;
+        Form.Id = 0; Form.DateJour = AujourdHuiBujumbura; Form.AgenceId = agenceGardee; Form.AgenceNom = Agences.FirstOrDefault(a => a.Id == agenceGardee)?.Name ?? ""; Form.Caissier = NomCaissier;
+        Form.B10000 = 0; Form.B5000 = 0; Form.B2000 = 0; Form.B1000 = 0; Form.B500 = 0; Form.B200 = 0; Form.B100 = 0; Form.MontantCash = 0; Form.MontantMobileMoney = 0; Form.MontantBanque = 0; Form.Note = "";
+        FormVersion++; await Charger();
+    }
+
+    private async Task ChargerPourEdition(BillettageJournalier b)
+    {
+        if (!PeutModifier(b.DateJour)) { Message = "Ivyejo ntibihinduka. Uhindura ivy'uyu munsi gusa - ADMIN niwe ahindura igihe cose."; StateHasChanged(); return; }
+        var frais = await Db.Billettages.AsNoTracking().FirstOrDefaultAsync(x => x.Id == b.Id) ?? b;
+        Form.Id = frais.Id; Form.DateJour = frais.DateJour; Form.AgenceId = frais.AgenceId; Form.AgenceNom = frais.AgenceNom; Form.Caissier = frais.Caissier;
+        Form.B10000 = frais.B10000; Form.B5000 = frais.B5000; Form.B2000 = frais.B2000; Form.B1000 = frais.B1000; Form.B500 = frais.B500; Form.B200 = frais.B200; Form.B100 = frais.B100;
+        Form.MontantCash = frais.MontantCash; Form.MontantMobileMoney = frais.MontantMobileMoney; Form.MontantBanque = frais.MontantBanque; Form.Note = frais.Note;
+        Message = "Hindura: Billettage ya " + frais.DateJour.ToString("dd/MM/yyyy") + " - " + frais.AgenceNom + " - Total " + frais.TotalGeneral.ToString("N0") + " BIF. Hindura hanyuma ukande HINDURA.";
+        FormVersion++; StateHasChanged();
+        try { await JS.InvokeVoidAsync("eval", "window.scrollTo({top:0, behavior:'smooth'});"); } catch { }
+    }
+
+    private void AnnulerEdition()
+    {
+        var agenceGardee = Form.AgenceId; Form.Id = 0; Form.DateJour = AujourdHuiBujumbura; Form.AgenceId = agenceGardee != 0 ? agenceGardee : (Agences.FirstOrDefault()?.Id ?? 0); Form.AgenceNom = Agences.FirstOrDefault(a => a.Id == Form.AgenceId)?.Name ?? ""; Form.Caissier = NomCaissier;
+        Form.B10000 = 0; Form.B5000 = 0; Form.B2000 = 0; Form.B1000 = 0; Form.B500 = 0; Form.B200 = 0; Form.B100 = 0; Form.MontantCash = 0; Form.MontantMobileMoney = 0; Form.MontantBanque = 0; Form.Note = "";
+        Message = "Guhebe - Hindura yarahagaritswe."; FormVersion++; StateHasChanged();
+    }
+
+    private void DemanderSuppression(BillettageJournalier b) { if (!PeutModifier(b.DateJour)) { Message = "Ivyejo ntibifutwa."; return; } ASupprimer = b; }
+    private void AnnulerSuppression() { ASupprimer = null; }
+
+    private async Task ConfirmerSuppression()
+    {
+        if (ASupprimer == null) return; if (!PeutModifier(ASupprimer.DateJour)) { Message = "Ivyejo ntibifutwa."; ASupprimer = null; return; }
+        try
+        {
+            Db.ChangeTracker.Clear();
+            var aEffacer = await Db.Billettages.FirstOrDefaultAsync(x => x.Id == ASupprimer.Id);
+            if (aEffacer != null) Db.Billettages.Remove(aEffacer);
+            await Db.SaveChangesAsync(); Message = "Vyafutwe.";
+        }
+        catch (Exception ex) { Message = "Erreur gufuta: " + ex.Message; }
+        ASupprimer = null; await Charger();
+    }
+}

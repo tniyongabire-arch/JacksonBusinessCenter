@@ -1,0 +1,476 @@
+@page "/paiement-fournisseurs"
+@rendermode InteractiveServer
+@using JacksonBusinessCenter.Services
+@using Microsoft.EntityFrameworkCore
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+@inject UserSessionService UserSession
+@inject IJSRuntime JS
+
+<style>
+.no-print { background:#f8fafc; padding:14px; border-radius:14px; }
+.header-dark { background:linear-gradient(90deg,#0f172a,#1e3a8a,#0ea5e9); color:white; padding:14px 18px; border-radius:12px; display:flex; justify-content:space-between; align-items:center; }
+.card-total { background:linear-gradient(135deg,#fef2f2,#fecaca); border:1.5px solid #fca5a5; border-radius:12px; padding:14px; text-align:center; }
+.card-paye { background:linear-gradient(135deg,#f0fdf4,#bbf7d0); border:1.5px solid #86efac; border-radius:12px; padding:14px; text-align:center; }
+.card-reste { background:linear-gradient(135deg,#fffbeb,#fde68a); border:1.5px solid #fcd34d; border-radius:12px; padding:14px; text-align:center; }
+</style>
+
+<div class="no-print">
+    <div class="header-dark">
+        <h3 style="margin:0;">💰 Paiement Fournisseurs - Amadeni y'Abatanga Ibicuruzwa</h3>
+        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ImprimerPage">🖨 Print</MudButton>
+    </div>
+
+    <div class="row g-3 my-3">
+        <div class="col-md-4"><div class="card-total"><small style="font-weight:700;color:#991b1b;">💰 TOTAL AMADENI YOSE</small><h3 style="color:#dc2626;font-weight:800;">@totalGeneralDettes.ToString("N0") FBU</h3><small>@fournisseursAvecDette.Count fournisseur(s) bafise ideni</small></div></div>
+        <div class="col-md-4"><div class="card-paye"><small style="font-weight:700;color:#14532d;">✅ YOSE YISHYUWE - Factures Entrées</small><h3 style="color:#16a34a;font-weight:800;">@totalPaye.ToString("N0") FBU</h3><small>Total payé kuri factures zose</small></div></div>
+        <div class="col-md-4"><div class="card-reste"><small style="font-weight:700;color:#92400e;">📦 NOMBRE FACTURES DETTE</small><h3 style="color:#d97706;font-weight:800;">@facturesDette.Count facture(s)</h3><small>Factures zifise Reste &gt; 0</small></div></div>
+    </div>
+
+    <div class="card p-3 mb-3">
+        <b>🔍 Shaka Fournisseur</b>
+        <input class="form-control mt-2" placeholder="Andika izina rya fournisseur..." @bind="rechercheFournisseur" @bind:event="oninput" style="border:1.5px solid #2563eb;border-radius:8px;" />
+    </div>
+
+    @if (!fournisseursFiltres.Any())
+    {
+        <MudAlert Severity="Severity.Info">✅ Nta fournisseur afise ideni ubu.</MudAlert>
+    }
+    else
+    {
+        <MudTable T="FournisseurDetteVM" Items="fournisseursFiltres" Dense="true" Hover="true" Elevation="2">
+            <HeaderContent>
+                <MudTh>Fournisseur</MudTh>
+                <MudTh>Téléphone</MudTh>
+                <MudTh>Factures Dette</MudTh>
+                <MudTh>Total Dette</MudTh>
+                <MudTh>Ibikorwa</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd><b>@context.Nom</b><br/><small>@context.NIF</small></MudTd>
+                <MudTd>@context.Phone</MudTd>
+                <MudTd><b>@context.NombreFactures</b></MudTd>
+                <MudTd Style="color:red;"><b>@context.TotalDette.ToString("N0") FBU</b></MudTd>
+                <MudTd>
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="() => OuvrirPaiement(context)">💰 Kuriha</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" OnClick="() => VoirDetail(context)">👁 Détail</MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+
+    @if (fournisseurSelectionne != null)
+    {
+        <div class="card p-3 mt-4" style="border:2px solid #22c55e;">
+            <h4>💰 Paiement - @fournisseurSelectionne.Nom | Dette : <span style="color:red;">@fournisseurSelectionne.TotalDette.ToString("N0") FBU</span></h4>
+
+            <MudTable T="FactureEntree" Items="facturesDuFournisseur" Dense="true" Hover="true" Elevation="0">
+                <HeaderContent><MudTh>Numero</MudTh><MudTh>Date</MudTh><MudTh>Total</MudTh><MudTh>Déjà Payé</MudTh><MudTh>Reste</MudTh><MudTh>Action</MudTh></HeaderContent>
+                <RowTemplate>
+                    <MudTd><b>@context.NumeroFacture</b></MudTd>
+                    <MudTd>@context.DateFacture.ToString("dd/MM/yyyy HH:mm")</MudTd>
+                    <MudTd>@context.TotalMontantFBU.ToString("N0")</MudTd>
+                    <MudTd Style="color:green;">@context.MontantPaye.ToString("N0")</MudTd>
+                    <MudTd Style="color:red;"><b>@Math.Max(0, context.ResteAPayer).ToString("N0")</b></MudTd>
+                    <MudTd><MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => ChoisirFacture(context)">Kuriha iyi</MudButton></MudTd>
+                </RowTemplate>
+            </MudTable>
+
+            <div class="row mt-3">
+                <div class="col-md-3">
+                    <label><b>Montant à payer *</b></label>
+                    <MudNumericField T="decimal" @bind-Value="montantAPayer" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="mt-1" OnClick="() => montantAPayer = factureChoisie != null ? Math.Max(0, factureChoisie.ResteAPayer) : fournisseurSelectionne.TotalDette">Tout payer</MudButton>
+                    @if (factureChoisie != null) { <div class="mt-1"><small>Facture yatoranijwe : <b>@factureChoisie.NumeroFacture</b> - Reste @factureChoisie.ResteAPayer.ToString("N0") FBU</small></div> }
+                    else { <div class="mt-1"><small>Mode : Kuriha <b>Dette Yose</b> ya fournisseur (facture ya kera ibanza)</small></div> }
+                    @* 🆕 APERCU - kugira umuntu abone ico agiye kwemeza mbere *@
+                    @if (montantAPayer > 0 && fournisseurSelectionne != null)
+                    {
+                        var resteApres = Math.Max(0, fournisseurSelectionne.TotalDette - montantAPayer);
+                        <div class="pa-2 mt-2" style="background:#e0f2fe;border:1px solid #38bdf8;border-radius:8px;font-size:13px;">
+                            👁 <b>Aperçu :</b> Urahishyura <b style="color:green;">@montantAPayer.ToString("N0") FBU</b><br/>
+                            Hasigara : <b style="color:red;">@resteApres.ToString("N0") FBU</b>
+                            @if (montantAPayer > fournisseurSelectionne.TotalDette) { <div style="color:red;font-weight:800;">❌ Montant kurenza Dette !</div> }
+                        </div>
+                    }
+                </div>
+                <div class="col-md-3">
+                    <label><b>Mode Paiement *</b></label>
+                    <select class="form-control" @bind="modePaiement">
+                        <option value="CASH">💵 CASH</option>
+                        <option value="MOBILE MONEY">📱 MOBILE MONEY</option>
+                        <option value="BANQUE">🏦 BANQUE</option>
+                        <option value="BIJE">BIJE</option>
+                        <option value="BANCOBU">BANCOBU</option>
+                        <option value="COOPEC">COOPEC</option>
+                        <option value="AUTRE">AUTRE</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label><b>Bordereau *</b></label>
+                    <input class="form-control" placeholder="Numero bordereau" @bind="numeroBordereau" disabled="@(modePaiement == "CASH")" />
+                    @if (modePaiement != "CASH") { <small class="text-danger">Ngombwa iyo atari CASH</small> }
+                </div>
+                <div class="col-md-3">
+                    <label><b>Date Paiement</b></label>
+                    <input type="datetime-local" class="form-control" @bind="datePaiement" />
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Large" OnClick="DemanderConfirmation">✅ EMEZA PAIEMENT - @montantAPayer.ToString("N0") FBU</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="FermerPaiement">Funga</MudButton>
+            </div>
+
+            @* 🆕 HISTORIQUE PAIEMENTS - kugira basubiremo niba bahendutse *@
+            <div class="mt-4" style="border-top:2px dashed #cbd5e1;padding-top:12px;">
+                <h5>📜 Historique Paiements - @fournisseurSelectionne.Nom</h5>
+                @if (!historiquePaiements.Any())
+                {
+                    <small class="text-muted">Nta paiement iraboneka kuri uyu fournisseur.</small>
+                }
+                else
+                {
+                    <MudTable T="StockHistorique" Items="historiquePaiements" Dense="true" Hover="true" Elevation="0">
+                        <HeaderContent><MudTh>Date</MudTh><MudTh>Facture</MudTh><MudTh>Montant Payé</MudTh><MudTh>Détail</MudTh><MudTh>Ibikorwa</MudTh></HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.DateAction.ToString("dd/MM/yyyy HH:mm")</MudTd>
+                            <MudTd><b>@context.ProductName</b></MudTd>
+                            <MudTd Style="color:green;"><b>@context.PurchasePrice.ToString("N0") FBU</b></MudTd>
+                            <MudTd><small>@context.Description</small></MudTd>
+                            <MudTd>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <MudButton Variant="Variant.Filled" Color="Color.Warning" Size="Size.Small" OnClick="() => OuvrirCorrection(context)">✏ Hindura</MudButton>
+                                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => AnnulerPaiement(context)">↩ Annuler</MudButton>
+                                </div>
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+            </div>
+        </div>
+    }
+
+    @* 🆕 MODAL CONFIRMATION *@
+    @if (showConfirmation)
+    {
+        <MudOverlay Visible="true" DarkBackground="true" ZIndex="9999">
+            <MudCard Elevation="4" Style="width:480px;padding:20px;background:white;">
+                <MudCardHeader><CardHeaderContent><MudText Typo="Typo.h6">⚠ Emeza Paiement ?</MudText></CardHeaderContent></MudCardHeader>
+                <MudCardContent>
+                    <p>Fournisseur : <b>@fournisseurSelectionne?.Nom</b></p>
+                    <p>Facture : <b>@(factureChoisie?.NumeroFacture ?? "Dette Yose - FIFO")</b></p>
+                    <p style="font-size:18px;">Montant : <b style="color:green;">@montantAPayer.ToString("N0") FBU</b></p>
+                    <p>Mode : <b>@modePaiement</b> @if(modePaiement != "CASH"){ <span>- Bordereau : <b>@numeroBordereau</b></span> }</p>
+                    <p>Date : <b>@datePaiement.ToString("dd/MM/yyyy HH:mm")</b></p>
+                    <p style="background:#fff3cd;border:1px solid #f59e0b;border-radius:6px;padding:8px;font-size:13px;">⚠ Reba neza montant mbere yo kwemeza. Niba wihendutse, ushobora kuyisubiza inyuma muri Historique.</p>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ConfirmerPaiementFournisseur">✅ EGO, EMEZA</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="() => showConfirmation = false" Style="margin-left:10px;">❌ OYA, Subira</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudOverlay>
+    }
+
+    @* 🆕 MODAL CORRECTION *@
+    @if (showCorrection && paiementACorriger != null)
+    {
+        <MudOverlay Visible="true" DarkBackground="true" ZIndex="9999">
+            <MudCard Elevation="4" Style="width:480px;padding:20px;background:white;">
+                <MudCardHeader><CardHeaderContent><MudText Typo="Typo.h6">✏ Hindura Paiement - @paiementACorriger.ProductName</MudText></CardHeaderContent></MudCardHeader>
+                <MudCardContent>
+                    <p>Montant ya kera (nihendutse) : <b style="color:red;">@paiementACorriger.PurchasePrice.ToString("N0") FBU</b></p>
+                    <label><b>Montant nshasha ikwiye *</b></label>
+                    <MudNumericField T="decimal" @bind-Value="nouveauMontant" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <label class="mt-2"><b>Mode Paiement</b></label>
+                    <select class="form-control" @bind="modePaiementCorrection">
+                        <option value="CASH">💵 CASH</option>
+                        <option value="MOBILE MONEY">📱 MOBILE MONEY</option>
+                        <option value="BANQUE">🏦 BANQUE</option>
+                        <option value="BIJE">BIJE</option>
+                        <option value="BANCOBU">BANCOBU</option>
+                        <option value="COOPEC">COOPEC</option>
+                        <option value="AUTRE">AUTRE</option>
+                    </select>
+                    <label class="mt-2"><b>Bordereau</b></label>
+                    <input class="form-control" @bind="bordereauCorrection" />
+                    <p class="mt-2" style="font-size:13px;background:#e0f2fe;padding:8px;border-radius:6px;">Système izosubiza ya kera inyuma, igashiramwo inshasha. Reste ya facture izohinduka vyikora.</p>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ConfirmerCorrection">💾 Bika Correction</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="() => showCorrection = false" Style="margin-left:10px;">Hagarika</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudOverlay>
+    }
+</div>
+
+@code {
+    private List<FactureEntree> facturesDette = new();
+    private List<FournisseurDetteVM> fournisseursAvecDette = new();
+    private List<StockHistorique> historiquePaiements = new();
+    private string rechercheFournisseur = "";
+    private FournisseurDetteVM? fournisseurSelectionne;
+    private List<FactureEntree> facturesDuFournisseur = new();
+    private FactureEntree? factureChoisie;
+    private decimal montantAPayer = 0;
+    private string modePaiement = "CASH";
+    private string numeroBordereau = "";
+    private DateTime datePaiement = DateTime.Now;
+
+    // 🆕 Confirmation + Correction
+    private bool showConfirmation = false;
+    private bool showCorrection = false;
+    private StockHistorique? paiementACorriger;
+    private decimal nouveauMontant = 0;
+    private string modePaiementCorrection = "CASH";
+    private string bordereauCorrection = "";
+
+    private decimal totalGeneralDettes => fournisseursAvecDette.Sum(x => x.TotalDette);
+    private decimal totalPaye = 0;
+
+    private IEnumerable<FournisseurDetteVM> fournisseursFiltres
+    {
+        get
+        {
+            var q = fournisseursAvecDette.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(rechercheFournisseur))
+                q = q.Where(f => (f.Nom ?? "").Contains(rechercheFournisseur, StringComparison.OrdinalIgnoreCase));
+            return q.OrderByDescending(f => f.TotalDette);
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await ChargerDettes();
+
+    private async Task ChargerDettes()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        facturesDette = await db.FacturesEntrees
+            .Include(f => f.Lignes)
+            .Where(f => !f.IsCancelled && f.ResteAPayer > 0)
+            .OrderBy(f => f.DateFacture)
+            .AsNoTracking().ToListAsync();
+
+        totalPaye = await db.FacturesEntrees.Where(f => !f.IsCancelled).SumAsync(f => (decimal?)f.MontantPaye) ?? 0;
+
+        var fournisseurs = await db.Fournisseurs.AsNoTracking().ToListAsync();
+        var grouped = facturesDette
+            .GroupBy(f => f.Lignes.FirstOrDefault()?.FournisseurId ?? 0)
+            .Where(g => g.Key != 0);
+
+        fournisseursAvecDette = grouped.Select(g =>
+        {
+            var f = fournisseurs.FirstOrDefault(x => x.Id == g.Key);
+            return new FournisseurDetteVM
+            {
+                FournisseurId = g.Key,
+                Nom = f?.Name ?? g.First().Lignes.First().FournisseurName ?? $"Fournisseur {g.Key}",
+                Phone = f?.Phone ?? g.First().Lignes.First().FournisseurPhone ?? "",
+                NIF = f?.NIF ?? "",
+                TotalDette = g.Sum(x => Math.Max(0, x.ResteAPayer)),
+                NombreFactures = g.Count()
+            };
+        }).ToList();
+
+        // Historique ya fournisseur yatoranijwe - iyongere
+        if (fournisseurSelectionne != null)
+            await ChargerHistorique(fournisseurSelectionne.Nom);
+    }
+
+    private async Task ChargerHistorique(string nomFournisseur)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        historiquePaiements = await db.StockHistoriques
+            .Where(h => h.TypeAction == "Paiement Fournisseur" && h.FournisseurName == nomFournisseur)
+            .OrderByDescending(h => h.DateAction)
+            .AsNoTracking().ToListAsync();
+    }
+
+    private async Task OuvrirPaiement(FournisseurDetteVM f)
+    {
+        fournisseurSelectionne = f;
+        factureChoisie = null;
+        facturesDuFournisseur = facturesDette
+            .Where(x => x.Lignes.Any(l => l.FournisseurId == f.FournisseurId))
+            .OrderBy(x => x.DateFacture).ToList();
+        montantAPayer = f.TotalDette;
+        modePaiement = "CASH";
+        numeroBordereau = "";
+        datePaiement = DateTime.Now;
+        await ChargerHistorique(f.Nom);
+    }
+
+    private async Task VoirDetail(FournisseurDetteVM f) => await OuvrirPaiement(f);
+
+    private void ChoisirFacture(FactureEntree facture)
+    {
+        factureChoisie = facture;
+        montantAPayer = Math.Max(0, facture.ResteAPayer);
+    }
+
+    private void FermerPaiement()
+    {
+        fournisseurSelectionne = null;
+        factureChoisie = null;
+        montantAPayer = 0;
+        historiquePaiements.Clear();
+    }
+
+    // 🆕 1. Fungura confirmation mbere yo kubika
+    private void DemanderConfirmation()
+    {
+        if (fournisseurSelectionne == null) return;
+        if (montantAPayer <= 0) { Snackbar.Add("Montant > 0!", Severity.Error); return; }
+        if (montantAPayer > fournisseurSelectionne.TotalDette) { Snackbar.Add($"Montant ({montantAPayer:N0}) kurenza Dette ({fournisseurSelectionne.TotalDette:N0})!", Severity.Error); return; }
+        if (modePaiement != "CASH" && string.IsNullOrWhiteSpace(numeroBordereau)) { Snackbar.Add("Shiramwo Numero Bordereau!", Severity.Warning); return; }
+        showConfirmation = true;
+    }
+
+    private async Task ConfirmerPaiementFournisseur()
+    {
+        showConfirmation = false;
+        if (fournisseurSelectionne == null) return;
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            decimal resteAPayer = montantAPayer;
+            var facturesACibler = factureChoisie != null
+                ? new List<FactureEntree> { await db.FacturesEntrees.FindAsync(factureChoisie.Id) ?? factureChoisie }
+                : await db.FacturesEntrees.Include(f => f.Lignes)
+                    .Where(f => !f.IsCancelled && f.ResteAPayer > 0 && f.Lignes.Any(l => l.FournisseurId == fournisseurSelectionne.FournisseurId))
+                    .OrderBy(f => f.DateFacture).ToListAsync();
+
+            foreach (var fac in facturesACibler)
+            {
+                if (resteAPayer <= 0) break;
+                var aPayerIci = Math.Min(resteAPayer, Math.Max(0, fac.ResteAPayer));
+                fac.MontantPaye += aPayerIci;
+                fac.ResteAPayer = Math.Max(0, fac.TotalMontantFBU - fac.MontantPaye);
+                resteAPayer -= aPayerIci;
+                db.StockHistoriques.Add(new StockHistorique
+                {
+                    TypeAction = "Paiement Fournisseur",
+                    FournisseurName = fournisseurSelectionne.Nom,
+                    ProductName = fac.NumeroFacture,
+                    Category = "Paiement",
+                    Quantity = 0,
+                    PurchasePrice = aPayerIci,
+                    SellingPrice = 0,
+                    Description = $"Paiement Fournisseur {fournisseurSelectionne.Nom} - Facture {fac.NumeroFacture} - {aPayerIci:N0} FBU - Mode:{modePaiement} - Bordereau:{numeroBordereau} - Date:{datePaiement:yyyy-MM-dd HH:mm} na {UserSession?.FullName ?? UserSession?.Username ?? "Admin"}",
+                    DateAction = datePaiement
+                });
+            }
+            await db.SaveChangesAsync();
+            Snackbar.Add($"✅ Paiement {montantAPayer:N0} FBU yakozwe kuri {fournisseurSelectionne.Nom}!", Severity.Success);
+            var nom = fournisseurSelectionne.Nom;
+            FermerPaiement();
+            await ChargerDettes();
+            // Subiza ku fournisseur umwe kugira historique iboneke
+            var f = fournisseursAvecDette.FirstOrDefault(x => x.Nom == nom);
+            if (f != null) await OuvrirPaiement(f);
+        }
+        catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); }
+    }
+
+    // 🆕 2. ANNULER paiement yihendutse - isubiza amafaranga inyuma
+    private async Task AnnulerPaiement(StockHistorique paiement)
+    {
+        bool? confirm = await JS.InvokeAsync<bool>("confirm", $"Urashaka guhagarika iyi paiement ya {paiement.PurchasePrice:N0} FBU kuri facture {paiement.ProductName} ?\n\nAmafaranga azosubira mu ideni.");
+        if (!confirm.Value) return;
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var facture = await db.FacturesEntrees.FirstOrDefaultAsync(f => f.NumeroFacture == paiement.ProductName);
+            if (facture != null)
+            {
+                facture.MontantPaye = Math.Max(0, facture.MontantPaye - paiement.PurchasePrice);
+                facture.ResteAPayer = Math.Max(0, facture.TotalMontantFBU - facture.MontantPaye);
+            }
+            var h = await db.StockHistoriques.FindAsync(paiement.Id);
+            if (h != null) db.StockHistoriques.Remove(h);
+            // Shiramwo trace yuko yahagaritswe
+            db.StockHistoriques.Add(new StockHistorique
+            {
+                TypeAction = "Annulation Paiement Fournisseur",
+                FournisseurName = paiement.FournisseurName,
+                ProductName = paiement.ProductName,
+                Category = "Annulation",
+                Quantity = 0,
+                PurchasePrice = paiement.PurchasePrice,
+                SellingPrice = 0,
+                Description = $"ANNULÉ - Paiement {paiement.PurchasePrice:N0} FBU ya {paiement.ProductName} yahagaritswe na {UserSession?.FullName ?? UserSession?.Username ?? "Admin"} - Raison: erreur saisie",
+                DateAction = DateTime.Now
+            });
+            await db.SaveChangesAsync();
+            Snackbar.Add($"✅ Paiement {paiement.PurchasePrice:N0} FBU yahagaritswe, ideni ryasubijwe!", Severity.Success);
+            var nom = fournisseurSelectionne?.Nom ?? paiement.FournisseurName;
+            await ChargerDettes();
+            var f = fournisseursAvecDette.FirstOrDefault(x => x.Nom == nom);
+            if (f != null) await OuvrirPaiement(f);
+            else { fournisseurSelectionne = null; await ChargerHistorique(nom); }
+        }
+        catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); }
+    }
+
+    // 🆕 3. HINDURA paiement - niba wanditse 500.000 aho 50.000
+    private void OuvrirCorrection(StockHistorique paiement)
+    {
+        paiementACorriger = paiement;
+        nouveauMontant = paiement.PurchasePrice;
+        modePaiementCorrection = "CASH";
+        bordereauCorrection = "";
+        showCorrection = true;
+    }
+
+    private async Task ConfirmerCorrection()
+    {
+        if (paiementACorriger == null) return;
+        if (nouveauMontant < 0) { Snackbar.Add("Montant nshasha >= 0!", Severity.Error); return; }
+        if (nouveauMontant == paiementACorriger.PurchasePrice) { Snackbar.Add("Montant nshasha ni imwe n'iya kera!", Severity.Warning); return; }
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var facture = await db.FacturesEntrees.FirstOrDefaultAsync(f => f.NumeroFacture == paiementACorriger.ProductName);
+            if (facture == null) { Snackbar.Add("Facture ntibonetse!", Severity.Error); return; }
+            // 1. Subiza ya kera inyuma
+            var montantAncien = paiementACorriger.PurchasePrice;
+            facture.MontantPaye = Math.Max(0, facture.MontantPaye - montantAncien);
+            // 2. Shiramwo inshasha - ntirenga Total
+            if (facture.MontantPaye + nouveauMontant > facture.TotalMontantFBU)
+            { Snackbar.Add($"Montant nshasha ({nouveauMontant:N0}) + Déjà payé kurenza Total facture ({facture.TotalMontantFBU:N0})!", Severity.Error); return; }
+            facture.MontantPaye += nouveauMontant;
+            facture.ResteAPayer = Math.Max(0, facture.TotalMontantFBU - facture.MontantPaye);
+            // 3. Hindura historique
+            var h = await db.StockHistoriques.FindAsync(paiementACorriger.Id);
+            if (h != null)
+            {
+                h.PurchasePrice = nouveauMontant;
+                h.Description = $"CORRIGÉ - Paiement Fournisseur {h.FournisseurName} - Facture {h.ProductName} - Ancien:{montantAncien:N0} -> Nouveau:{nouveauMontant:N0} FBU - Mode:{modePaiementCorrection} - Bordereau:{bordereauCorrection} - Corrigé par {UserSession?.FullName ?? UserSession?.Username ?? "Admin"} le {DateTime.Now:dd/MM/yyyy HH:mm}";
+                h.DateAction = DateTime.Now;
+            }
+            await db.SaveChangesAsync();
+            showCorrection = false;
+            Snackbar.Add($"✅ Corrigé ! {montantAncien:N0} -> {nouveauMontant:N0} FBU", Severity.Success);
+            var nom = paiementACorriger.FournisseurName;
+            await ChargerDettes();
+            var f = fournisseursAvecDette.FirstOrDefault(x => x.Nom == nom);
+            if (f != null) await OuvrirPaiement(f);
+        }
+        catch (Exception ex) { Snackbar.Add($"Ikosa: {ex.Message}", Severity.Error); }
+    }
+
+    private async Task ImprimerPage() { try { await JS.InvokeVoidAsync("window.print"); } catch {} }
+
+    public class FournisseurDetteVM
+    {
+        public int FournisseurId { get; set; }
+        public string Nom { get; set; } = "";
+        public string Phone { get; set; } = "";
+        public string NIF { get; set; } = "";
+        public decimal TotalDette { get; set; }
+        public int NombreFactures { get; set; }
+    }
+}

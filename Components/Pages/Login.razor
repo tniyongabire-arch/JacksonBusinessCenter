@@ -8,19 +8,17 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @inject JacksonBusinessCenter.Services.UserSessionService UserSession
+@inject JacksonBusinessCenter.Services.HoraireService Horaire
 @inject IJSRuntime JS
 
 <div class="login-page">
-    @* Background y'ifoto yawe *@
     <div class="login-bg"></div>
-
     <div class="login-card-split">
-        @* ===== IBUMOSO - BLEU GRADIENT NKIYA IFOTO ===== *@
         <div class="left-panel">
             <div class="left-glow"></div>
             <div class="left-content">
                 <div class="icon-box">
-                    <MudIcon Icon="@Icons.Material.Filled.BusinessCenter" Style="color:white; font-size:32px;" />
+                    <MudIcon Icon="@Icons.Material.Filled.BusinessCenter" Style="color:white; font-size:36px;" />
                 </div>
                 <div class="brand">
                     <h1>JACKSON</h1>
@@ -33,72 +31,58 @@
                 <div class="bottom-line"></div>
             </div>
         </div>
-
-        @* ===== IBURY0 - FORM WERA NKIYA IFOTO ===== *@
         <div class="right-panel">
             <h3 class="connexion-title">Connexion</h3>
             <p class="connexion-sub">Entrez vos identifiants pour continuer</p>
-
             @if (!string.IsNullOrEmpty(serverErrorMessage))
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-4" Style="border-radius:12px;">@serverErrorMessage</MudAlert>
             }
-
             <div class="form-stack">
                 <MudTextField T="string" @bind-Value="username" Label="Nom d'utilisateur" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonOutline" Class="field-pro" />
-                
                 <MudTextField T="string" @bind-Value="password" Label="Mot de passe" Variant="Variant.Outlined" Margin="Margin.Dense" InputType="@passwordInputType" Adornment="Adornment.End" AdornmentIcon="@passwordButtonIcon" OnAdornmentClick="TogglePasswordVisibility" Class="field-pro" />
-
                 <MudButton Variant="Variant.Filled" OnClick="HandleLogin" Class="btn-connect">
                     <MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Small" Class="mr-2" /> Se Connecter
                 </MudButton>
             </div>
-
             <div class="copy-right">© 2026 JACKSON BUSINESS CENTER</div>
         </div>
     </div>
 </div>
 
 <style>
-.login-page{position:fixed;top:0;left:0;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;z-index:99999;overflow:hidden;}
-.login-bg{position:absolute;top:0;left:0;width:100%;height:100%;background: radial-gradient(ellipse at center, #1a5f7a 0%, #0f3d4f 35%, #0a2a36 100%); z-index:0;}
-.login-bg::after{content:'';position:absolute;top:0;left:0;width:100%;height:100%;background: linear-gradient(135deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.3) 100%);}
-
-.login-card-split{position:relative;z-index:2;width:95%;max-width:850px;height:520px;display:flex;border-radius:22px;overflow:hidden;box-shadow: 0 30px 80px rgba(0,0,0,0.5);background:#fff;}
-.left-panel{width:42%;background: linear-gradient(180deg, #2a8aa5 0%, #1a5f7a 50%, #143d4e 100%);position:relative;display:flex;align-items:center;justify-content:center;padding:30px;}
-.left-glow{position:absolute;top:20%;left:50%;transform:translateX(-50%);width:200px;height:200px;background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);filter:blur(10px);}
+.login-page{position:fixed;top:0;left:0;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;z-index:99999;overflow:hidden;background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 30%,#a7f3d0 55%,#6ee7b7 100%);}
+.login-page::before{content:'';position:absolute;width:520px;height:520px;top:-160px;right:-120px;background:radial-gradient(circle,rgba(22,163,74,.35),transparent 70%);border-radius:50%;}
+.login-page::after{content:'';position:absolute;width:420px;height:420px;bottom:-150px;left:-100px;background:radial-gradient(circle,rgba(20,83,45,.28),transparent 70%);border-radius:50%;}
+.login-bg{position:absolute;top:0;left:0;width:100%;height:100%;background:transparent;z-index:0;}
+.login-card-split{position:relative;z-index:2;width:95%;max-width:880px;height:540px;display:flex;border-radius:24px;overflow:hidden;box-shadow:0 30px 80px rgba(6,78,59,.30),0 8px 24px rgba(6,78,59,.15);background:rgba(255,255,255,0.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,0.85);}
+.left-panel{width:42%;background:linear-gradient(180deg,rgba(11,61,30,.92) 0%,rgba(20,83,45,.92) 45%,rgba(22,163,74,.88) 100%);position:relative;display:flex;align-items:center;justify-content:center;padding:30px;backdrop-filter:blur(8px);}
+.left-glow{position:absolute;top:18%;left:50%;transform:translateX(-50%);width:220px;height:220px;background:radial-gradient(circle,rgba(255,255,255,0.22) 0%,transparent 70%);filter:blur(12px);}
 .left-content{text-align:center;position:relative;z-index:2;}
-.icon-box{width:80px;height:80px;margin:0 auto 30px auto;background: linear-gradient(135deg, #2fb5d2 0%, #1a8aa5 100%);border-radius:18px;display:flex;align-items:center;justify-content:center;box-shadow: 0 10px 30px rgba(0,0,0,0.3), 0 0 20px rgba(47,181,210,0.4);}
-.brand h1{color:#fff;font-size:32px;font-weight:900;letter-spacing:2px;margin:0;line-height:1;}
-.brand h2{color:#5ec8dd;font-size:13px;font-weight:700;letter-spacing:3.5px;margin:6px 0 0 0;}
-.brand-desc{margin-top:40px;color:rgba(255,255,255,0.75);font-size:13px;line-height:1.6;}
-.bottom-line{width:60px;height:3px;background: linear-gradient(90deg, #2fb5d2, transparent);margin:30px auto 0 auto;border-radius:2px;}
-
-.right-panel{width:58%;background:#ffffff;padding:50px 45px;display:flex;flex-direction:column;justify-content:center;}
+.icon-box{width:86px;height:86px;margin:0 auto 30px auto;background:linear-gradient(135deg,rgba(255,255,255,0.28),rgba(255,255,255,0.10));border:1.5px solid rgba(255,255,255,0.45);border-radius:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 30px rgba(0,0,0,0.25);backdrop-filter:blur(6px);}
+.brand h1{color:#fff;font-size:34px;font-weight:900;letter-spacing:2px;margin:0;line-height:1;}
+.brand h2{color:#bbf7d0;font-size:13px;font-weight:700;letter-spacing:3.5px;margin:6px 0 0 0;}
+.brand-desc{margin-top:40px;color:rgba(255,255,255,0.85);font-size:13px;line-height:1.6;}
+.bottom-line{width:60px;height:3px;background:linear-gradient(90deg,#bbf7d0,transparent);margin:30px auto 0 auto;border-radius:2px;}
+.right-panel{width:58%;background:rgba(255,255,255,0.55);padding:50px 45px;display:flex;flex-direction:column;justify-content:center;}
 .connexion-title{font-size:26px;font-weight:800;color:#0f172a;margin:0 0 6px 0;}
 .connexion-sub{font-size:13px;color:#64748b;margin:0 0 28px 0;}
 .form-stack{display:flex;flex-direction:column;gap:18px;}
-
-/* ===== FIX NYAKURI - TEXT NOIR IBONEKA + AKAJISHO ===== */
 .field-pro{margin-bottom:4px;}
-.field-pro .mud-input-control{ background: #f1f5ff !important; border-radius:12px !important;}
-.field-pro .mud-input-slot{ background: #f1f5ff !important; border-radius:12px !important;}
-.field-pro .mud-input-outlined{ background: #f1f5ff !important; border-radius:12px !important;}
-.field-pro .mud-input-outlined-border{ border-radius:12px !important; border:1.5px solid #cbd5e1 !important; background: transparent !important;}
-.field-pro:hover .mud-input-outlined-border{ border-color:#2fb5d2 !important;}
-.field-pro.mud-input-focused .mud-input-outlined-border{ border-color:#2fb5d2 !important; border-width:2px !important;}
-
-.field-pro input.mud-input-root{ color:#000000 !important; font-size:15px !important; font-weight:500 !important; -webkit-text-fill-color:#000000 !important; opacity:1 !important;}
-.field-pro input::placeholder{ color:#94a3b8 !important;}
-
-.field-pro label.mud-input-label{ color:#64748b !important; background:#fff !important; padding:0 6px !important; font-size:13px !important;}
-.field-pro.mud-input-focused label.mud-input-label{ color:#1a5f7a !important; font-weight:600 !important;}
-
-.field-pro .mud-input-adornment{ color:#64748b !important;}
-.field-pro .mud-input-adornment .mud-icon-button{ color:#475569 !important;}
-.field-pro .mud-input-adornment .mud-icon-button:hover{ background: rgba(47,181,210,0.1) !important; color:#1a5f7a !important;}
-
-.btn-connect{background: linear-gradient(135deg, #2fb5d2 0%, #1a7a8f 100%) !important;color:white !important;border-radius:12px !important;padding:14px !important;font-weight:700 !important;font-size:14px !important;box-shadow: 0 8px 25px rgba(47,181,210,0.4) !important;text-transform:none !important;margin-top:10px !important;}
+.field-pro .mud-input-control{background:rgba(255,255,255,0.85) !important;border-radius:12px !important;}
+.field-pro .mud-input-slot{background:rgba(255,255,255,0.85) !important;border-radius:12px !important;}
+.field-pro .mud-input-outlined{background:rgba(255,255,255,0.85) !important;border-radius:12px !important;}
+.field-pro .mud-input-outlined-border{border-radius:12px !important;border:1.5px solid #cbd5e1 !important;background:transparent !important;}
+.field-pro:hover .mud-input-outlined-border{border-color:#16a34a !important;}
+.field-pro.mud-input-focused .mud-input-outlined-border{border-color:#16a34a !important;border-width:2px !important;}
+.field-pro input.mud-input-root{color:#000000 !important;font-size:15px !important;font-weight:500 !important;-webkit-text-fill-color:#000000 !important;opacity:1 !important;}
+.field-pro input::placeholder{color:#94a3b8 !important;}
+.field-pro label.mud-input-label{color:#64748b !important;background:#fff !important;padding:0 6px !important;font-size:13px !important;}
+.field-pro.mud-input-focused label.mud-input-label{color:#14532d !important;font-weight:600 !important;}
+.field-pro .mud-input-adornment{color:#64748b !important;}
+.field-pro .mud-input-adornment .mud-icon-button{color:#475569 !important;}
+.field-pro .mud-input-adornment .mud-icon-button:hover{background:rgba(22,163,74,0.1) !important;color:#14532d !important;}
+.btn-connect{background:linear-gradient(135deg,#16a34a 0%,#14532d 100%) !important;color:white !important;border-radius:12px !important;padding:14px !important;font-weight:700 !important;font-size:14px !important;box-shadow:0 8px 25px rgba(22,163,74,0.4) !important;text-transform:none !important;margin-top:10px !important;}
 .copy-right{text-align:center;margin-top:auto;padding-top:30px;font-size:11px;color:#94a3b8;}
 @@media(max-width:768px){.login-card-split{flex-direction:column;height:auto;max-width:400px}.left-panel{width:100%;padding:30px 20px}.right-panel{width:100%;padding:30px 25px}}
 </style>
@@ -114,7 +98,6 @@
 
     void TogglePasswordVisibility()
     {
-        
         showPassword = !showPassword;
         passwordInputType = showPassword ? InputType.Text : InputType.Password;
         passwordButtonIcon = showPassword ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff;
@@ -137,8 +120,28 @@
 
             if (user != null)
             {
+                // HORAIRE — isaha ya Bujumbura, amasaha avana na role + umusi
+                // Caissier 08H00-19H00 | Abandi 08H00-18H30 | Samedi ifunguka 10H00 | Dimanche ifunzwe | Admin 24h/24h
+                var maintenantBujumbura = Horaire.MaintenantBujumbura();
+                bool isAdminLogin = (user.Role ?? "").ToLower().Contains("admin");
+                if (!isAdminLogin && !Horaire.EstOuvert(maintenantBujumbura, user.Role))
+                {
+                    var roleLogin = (user.Role ?? "").Trim().ToUpperInvariant();
+                    var finLogin = (roleLogin == "CAISSIER") ? "19H00" : "18H30";
+                    string messageHoraireLogin;
+                    if (maintenantBujumbura.DayOfWeek == DayOfWeek.Sunday)
+                        messageHoraireLogin = "Ku musi w'Imana (Dimanche) application ifungwa burundu — kiretse Admin.";
+                    else if (maintenantBujumbura.DayOfWeek == DayOfWeek.Saturday)
+                        messageHoraireLogin = $"Isaha yo gukora kuri uyu wa Gatandatu (Samedi) ni 10H00 - {finLogin}.";
+                    else
+                        messageHoraireLogin = $"Isaha yo gukora ni 8H00 - {finLogin}.";
+                    serverErrorMessage = $"🔒 APPLICATION YARAFUNZE - {messageHoraireLogin} Isaha ubu i Bujumbura : {maintenantBujumbura:HH:mm}. Admin wewe ashobora kwinjira 24h/24h.";
+                    StateHasChanged();
+                    return;
+                }
+
                 UserSession.Login(user);
-                await UserSession.SaveToStorageAsync(JS); // 🆕 GUSA IRI LIGNE — bika session, authentification ntizova ivamwo
+                await UserSession.SaveToStorageAsync(JS);
                 currentRoleTest = user.Role;
 
                 try

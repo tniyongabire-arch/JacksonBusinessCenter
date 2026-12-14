@@ -1,195 +1,475 @@
 @page "/dashboard"
-@layout EmptyLayout
+@using JacksonBusinessCenter.Models
+@using JacksonBusinessCenter.Data
+@using JacksonBusinessCenter.Services
+@using Microsoft.AspNetCore.Components.Web
 @using Microsoft.EntityFrameworkCore
-@inject IDbContextFactory<AppDbContext> DbFactory
-@inject IJSRuntime JS
+@inject AppDbContext Db
+@inject UserSessionService Session
 @inject NavigationManager Nav
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>Iyerekwa Rusangi - Dashboard</PageTitle>
+
+<style>
+.dash-page{min-height:100vh;background:#eef2f7;padding:18px;font-family:'Segoe UI',system-ui,sans-serif;color:#0f172a}
+.dash-wrap{max-width:1360px;margin:0 auto}
+.dash-header{background:linear-gradient(135deg,#0f172a 0%,#14532d 55%,#16a34a 100%);color:#fff;padding:22px;border-radius:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;box-shadow:0 14px 34px rgba(15,23,42,.22);position:relative;overflow:hidden}
+.dash-header::after{content:"";position:absolute;right:-40px;top:-60px;width:220px;height:220px;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 70%);border-radius:50%}
+.dash-eyebrow{font-size:11px;letter-spacing:2.5px;opacity:.85;font-weight:800}
+.dash-header h2{margin:6px 0 0;font-size:26px;line-height:1.1}
+.dash-header small{opacity:.85}
+.dash-filters{position:relative;z-index:1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);padding:10px;border-radius:16px;backdrop-filter:blur(6px)}
+.dash-filters label{font-size:12px;font-weight:800}
+.dash-filters select,.dash-filters input{height:38px;border:none;border-radius:10px;padding:0 10px;font-weight:700;color:#0f172a;background:#fff;outline:none}
+.dash-filters select{min-width:170px}
+.btn-pill{border:none;padding:9px 15px;border-radius:20px;font-weight:800;cursor:pointer;font-size:13px}
+.btn-pill-white{background:#fff;color:#14532d}
+.btn-pill-ghost{background:rgba(255,255,255,.18);color:#fff;border:1.5px solid #fff}
+.btn-pill-amber{background:#f59e0b;color:#fff}
+.dash-band{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:13px 16px;margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.03)}
+.dash-band b{font-size:16px}
+.dash-grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
+.dash-grid-6{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:14px}
+.dash-grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.card{background:#fff;border-radius:16px;padding:18px;border:1px solid #eef2f7;box-shadow:0 4px 14px rgba(0,0,0,.05);position:relative;overflow:hidden}
+.card small{font-weight:800;color:#64748b}
+.card .big{font-size:28px;font-weight:900;margin-top:6px;line-height:1}
+.card .mid{font-size:22px;font-weight:900;margin-top:6px}
+.card .sub{font-size:12px;color:#64748b}
+.card-green{background:linear-gradient(135deg,#14532d,#16a34a);color:#fff;border:none}
+.card-blue-grad{background:linear-gradient(135deg,#1e40af,#3b82f6);color:#fff;border:none}
+.card-purple-grad{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border:none}
+.card-green small,.card-blue-grad small,.card-purple-grad small{color:#fff;opacity:.9}
+.card-green .sub,.card-blue-grad .sub,.card-purple-grad .sub{color:#fff;opacity:.85}
+.border-blue{border-left:6px solid #2563eb}
+.border-red{border-left:6px solid #dc2626}
+.border-green{border-left:6px solid #16a34a}
+.border-lime{border-left:6px solid #22c55e}
+.border-amber{border-left:6px solid #f59e0b}
+.border-purple{border-left:6px solid #7c3aed}
+.text-green{color:#14532d}.text-blue{color:#1e40af}.text-red{color:#991b1b}.text-amber{color:#92400e}.text-purple{color:#5b21b6}
+.section{background:#fff;border:2px solid #7c3aed;border-radius:16px;padding:18px;margin-top:14px}
+.section-dark{border-color:#0f172a}
+.section-title{font-weight:800;color:#5b21b6}
+.section-dark .section-title{color:#0f172a}
+.kpi-row{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:12px;margin-top:12px;align-items:end}
+.kpi-row small{color:#64748b}
+.kpi-row .val{font-weight:900}
+.compare-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-top:12px}
+.compare-cell{border-radius:12px;padding:14px}
+.compare-cell small{font-weight:800;color:#64748b}
+.compare-cell .val{font-weight:900;font-size:22px}
+.compare-cell .sub{font-size:12px;color:#64748b}
+.progress-track{background:#e2e8f0;height:18px;border-radius:20px;overflow:hidden;margin-top:6px}
+.progress-fill{height:100%;border-radius:20px}
+.panel{background:#fff;border-radius:16px;overflow:hidden;margin-top:16px;border:1px solid #e2e8f0;box-shadow:0 4px 14px rgba(0,0,0,.04)}
+.panel-head{background:#14532d;color:#fff;padding:14px 18px;font-weight:800;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.panel table{width:100%;border-collapse:collapse}
+.panel th{padding:10px;text-align:left;background:#f0fdf4}
+.panel th.r,.panel td.r{padding:10px;text-align:right}
+.panel td{padding:10px;border-bottom:1px solid #f1f5f9}
+.panel tfoot tr{font-weight:900;background:#f8fafc}
+.badge{display:inline-block;padding:4px 10px;border-radius:20px;font-weight:800;font-size:12px}
+.badge-ok{background:#dcfce7;color:#14532d}
+.badge-no{background:#fee2e2;color:#991b1b}
+.row-flex{display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9;padding:8px 0;gap:10px}
+.row-flex:last-child{border-bottom:none}
+.chip{background:#fee2e2;color:#991b1b;padding:2px 10px;border-radius:20px;font-weight:800;font-size:12px}
+.quick{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn-quick{border:none;padding:12px 18px;border-radius:12px;font-weight:800;cursor:pointer;color:#fff;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.btn-quick:hover{transform:translateY(-1px)}
+.alert-err{background:#fef2f2;border:2px solid #ef4444;border-radius:12px;padding:12px 16px;margin-top:14px;color:#991b1b;font-weight:700}
+.mini-box{margin-top:10px;background:#fef2f2;border-radius:10px;padding:10px;display:flex;justify-content:space-between;gap:10px}
+@@media(max-width:1100px){.dash-grid-4{grid-template-columns:repeat(2,1fr)}.dash-grid-6{grid-template-columns:repeat(3,1fr)}.dash-grid-3{grid-template-columns:1fr}.kpi-row{grid-template-columns:1fr 1fr}.compare-grid{grid-template-columns:1fr 1fr}}
+@@media(max-width:640px){.dash-grid-4,.dash-grid-6,.compare-grid,.kpi-row{grid-template-columns:1fr}.dash-page{padding:10px}.dash-header{padding:18px}}
+</style>
 
 <div class="dash-page">
 <div class="dash-wrap">
 
-<div class="no-print topbar">
-<div class="top-left">
-<button class="btn-retour" @onclick="RetourMenu">⬅ Retour Menu</button>
-<div><h1>📊 Dashboard par Agence</h1><p>JACKSON BUSINESS CENTER • Rapport du @DateChoisie.ToString("dd/MM/yyyy")</p></div>
+<div class="dash-header">
+<div>
+<div class="dash-eyebrow">JACKSON BUSINESS CENTER</div>
+<h2>Iyerekwa Rusangi</h2>
+<small>Ventes  • Dépenses • Stock • Inyungu — vyose ahantu hamwe</small>
 </div>
-<div class="top-right">
-<div class="date-box"><span>📅</span><input type="date" @bind="DateChoisie" @bind:after="Charger" /></div>
-<button class="btn-today" @onclick="Aujourdhui">Aujourd'hui</button>
-<button class="btn-print" @onclick="Imprimer">🖨️ Imprimer</button>
+<div class="dash-filters">
+<label>Agence</label>
+<select @bind="selectedAgenceId" @bind:after="OnAgenceChanged">
+<option value="0">— Agences zose —</option>
+@foreach (var a in agences) { <option value="@a.Id">@a.Name</option> }
+</select>
+<label>Kuva</label>
+<input type="date" @bind="dateDebut" @bind:after="OnPeriodeChanged" />
+<label>Gushika</label>
+<input type="date" @bind="dateFin" @bind:after="OnPeriodeChanged" />
+<button @onclick="()=>ChoisirPeriode(0)" class="btn-pill btn-pill-white">Uyu munsi</button>
+<button @onclick="()=>ChoisirPeriode(1)" class="btn-pill btn-pill-ghost">Ibihe vyose</button>
+<button @onclick="ChargerDonnees" class="btn-pill btn-pill-amber">Actualiser</button>
 </div>
-</div>
-
-<div class="print-only print-header">
-<h1>JACKSON BUSINESS CENTER</h1>
-<div class="print-sub">Pharmacie de Gros - Bujumbura, Burundi</div>
-<h2>RAPPORT JOURNALIER PAR AGENCE</h2>
-<div class="print-date">Date : <b>@DateChoisie.ToString("dd/MM/yyyy")</b> &nbsp;|&nbsp; Imprimé le : @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</div>
-</div>
-
-@if (chargement) { <div class="loading">⏳ Chargement...</div> }
-else
-{
-<div class="totaux-title">📊 2. TOTAUX — AGENCES ZOSE</div>
-<div class="totaux-grid">
-<div class="total-card"><small>TOTAL CASH<br/>Agences zose</small><b>@TotalCash.ToString("N0") BIF</b><span>@TotalNbCash facture(s)</span></div>
-<div class="total-card total-red"><small>TOTAL FACTURES IDENI<br/>Agences zose</small><b>@TotalDettes.ToString("N0") BIF</b><span>@TotalNbDettes facture(s) ideni</span></div>
-<div class="total-card total-blue"><small>TOTAL YARISHWE<br/>Agences zose</small><b>@TotalYarishwe.ToString("N0") BIF</b><span>Cash + Payé Dettes</span></div>
-<div class="total-card total-amber"><small>TOTAL DÉPENSES<br/>Agences zose</small><b>@TotalDepenses.ToString("N0") BIF</b><span>@TotalNbDepenses dépense(s)</span></div>
-<div class="total-card total-liquide"><small>TOTAL ARGENT LIQUIDE<br/>Agences zose</small><b>@TotalLiquide.ToString("N0") BIF</b><span>En caisse</span></div>
-<div class="total-card total-benefice"><small>BÉNÉFICE TOTAL<br/>Agences zose</small><b>@TotalBenefice.ToString("N0") BIF</b><span>Yarishwe - Dépenses</span></div>
 </div>
 
-<div class="totaux-title" style="margin-top:18px">🏪 1. DÉTAIL — KURI BURI AGENCE YOSE</div>
-@if (!Agences.Any()) { <div class="empty">Nta facture / dépense vyabonetse kuri uyu musi 😊</div> }
-else
-{
-<div class="grid">
-@foreach (var a in Agences)
-{
+<div class="dash-band">
+<div><small style="font-weight:800;color:#92400e">AGENCE :</small> <b>@(selectedAgenceId == 0 ? "Agences ZOSE" : (agences.FirstOrDefault(a => a.Id == selectedAgenceId)?.Name ?? ("Id=" + selectedAgenceId)))</b> <span style="color:#64748b">• Factures : <b>@nbFacturesTotal</b> • @dernierClic</span></div>
+<div><small style="font-weight:800;color:#14532d">PERIODE :</small> <b>@(toutesPeriodes ? "Ibihe vyose" : dateDebut.ToString("dd/MM/yyyy") + " → " + dateFin.ToString("dd/MM/yyyy"))</b></div>
+</div>
+@if (!string.IsNullOrEmpty(messageErreur)) { <div class="alert-err">@messageErreur</div> }
+
+<div class="dash-grid-4">
+<div class="card card-green">
+<small>AMAFARANGA YINJIYE YOSE (Paye gusa - Ideni ntirijemwo)</small>
+<div class="big">@grandTotal.ToString("N0") BIF</div>
+<div class="sub">Cash: <b>@totalCashJour.ToString("N0")</b> | Electronic: <b>@totalNonCashJour.ToString("N0")</b></div>
+</div>
+<div class="card border-blue"><small>VENTES — Factures</small><div class="big text-blue">@totalVentes.ToString("N0") <span style="font-size:14px">BIF</span></div><small style="color:#64748b">@nbFacturesTotal facture(s) • Ideni ritanze : <b style="color:#dc2626">@dettesDonnees.ToString("N0")</b></small></div>
+<div class="card card-purple-grad"><small>INYUNGU YOSE</small><div style="font-size:26px;font-weight:900;margin-top:6px">@totalInyungu.ToString("N0") <span style="font-size:14px">BIF</span></div><small style="opacity:.9">Ventes @inyunguVentes.ToString("N0")  @inyunguDettes.ToString("N0")</small></div>
+<div class="card border-amber"><small>CAISSE ASIGAYE — Cash − Dépenses</small><div class="big text-amber">@caisseRestante.ToString("N0") BIF</div><small style="color:#64748b">Cash @totalCashJour.ToString("N0") − Dépenses @totalDepenses.ToString("N0")</small></div>
+</div>
+
+<div class="dash-grid-6">
+<div class="card border-blue"><small>1 CASH + IDENI</small><div class="mid text-blue">@totalVentes.ToString("N0") BIF</div><small style="color:#64748b">Ventes vyose muri periode</small></div>
+<div class="card border-red"><small>2 AMADENI YATANZWE</small><div class="mid text-red">@totalAmadeniYatanzweTotal.ToString("N0") BIF</div><small style="color:#64748b">Total facture z'ideni • Reste: @dettesDonnees.ToString("N0")</small></div>
+<div class="card border-green"><small>3 BARISHE AMADENI</small><div class="mid text-green">@totalPaiementsDettes.ToString("N0") BIF</div><small style="color:#64748b">Ku musi w'ubwishyu</small></div>
+<div class="card border-lime"><small>4 CASH UKWAYO</small><div class="mid text-green">@totalCashJour.ToString("N0") BIF</div><small style="color:#64748b">Cash ventes + Cash amadeni</small></div>
+<div class="card border-amber"><small>5 BÉNÉFICE / INYUNGU</small><div class="mid text-amber">@totalInyungu.ToString("N0") BIF</div><small style="color:#64748b">Ventes + Dettes</small></div>
+<div class="card border-purple"><small>6 CAPITAL + INTÉRÊT</small><div class="mid text-purple">@totalCapitalPlusInteret.ToString("N0") BIF</div><small style="color:#64748b">Total à récupérer</small></div>
+</div>
+
+<div class="dash-grid-3">
+<div class="card card-green"><small>CASH YINJIYE — Ventes </small><div style="font-size:26px;font-weight:900;margin-top:6px">@totalCashJour.ToString("N0") BIF</div><small style="opacity:.85">@cashVentesSeules.ToString("N0") (ventes) + @dettesPayeesCash.ToString("N0") </small></div>
+<div class="card card-blue-grad"><small>ATARI CASH — Ventes </small><div style="font-size:26px;font-weight:900;margin-top:6px">@totalNonCashJour.ToString("N0") BIF</div><small style="opacity:.85">@nonCashVentes.ToString("N0") (ventes) + @dettesPayeesNonCash.ToString("N0") </small></div>
 <div class="card">
-<div class="card-top"><span class="icon">🏪</span><span class="badge">@a.Nom</span></div>
-<div class="card-agence">@a.Nom</div>
-<div class="ligne"><span>💵 Cash yadandanjwe</span><b class="green">@a.Cash.ToString("N0")</b></div>
-<div class="ligne"><span>🧾 Factures Ideni</span><b class="red">@a.Dettes.ToString("N0")</b></div>
-<div class="ligne"><span>🏦 Payé sur Dettes</span><b class="blue">@a.PaiementDettes.ToString("N0")</b></div>
-<div class="ligne ligne-yarishwe"><span>✅ Amafaranga Yarishwe</span><b>@a.Yarishwe.ToString("N0")</b></div>
-<div class="ligne"><span>💸 Dépenses</span><b class="amber">@a.Depenses.ToString("N0")</b></div>
-<div class="ligne ligne-total"><span>💰 Argent Liquide</span><b>@a.Liquide.ToString("N0")</b></div>
-<div class="ligne ligne-benefice"><span>📈 Inyungu / Bénéfice</span><b class="dark">@a.Benefice.ToString("N0")</b></div>
-<div class="mini"><span>@a.NbCash Cash • @a.NbDettes Dettes</span><span>@GetPourcent(a.Yarishwe, TotalYarishwe)% du total</span></div>
-<div class="bar"><div class="fill" style="width:@GetPourcent(a.Yarishwe, TotalYarishwe)%"></div></div>
+<div style="font-weight:800;color:#dc2626">Dépenses</div>
+<div style="font-size:26px;font-weight:900;color:#991b1b;margin-top:8px">@totalDepenses.ToString("N0") BIF</div>
+<small style="color:#64748b">Muri periode + agence wahisemwo</small>
+<div class="mini-box"><span style="font-weight:800;color:#991b1b">Caisse asigaye</span><b style="color:#92400e">@caisseRestante.ToString("N0") BIF</b></div>
+<small style="color:#64748b">Cash @totalCashJour.ToString("N0") − Dépenses @totalDepenses.ToString("N0")</small>
 </div>
-}
 </div>
-<div class="table-box">
-<div class="table-title"><span>📋 Tableau par Agence — @DateChoisie.ToString("dd/MM/yyyy")</span><span class="table-title-right">Montants en BIF</span></div>
+
+<div class="section">
+<div class="section-title">CAPITAL + INTÉRÊT YA AGENCE — Igaburwa mu mezi 12</div>
+<div class="kpi-row">
+<div><small>CAPITAL (Stock × Prix d'achat)</small><div class="val">@capitalStockAgence.ToString("N0") BIF</div></div>
+<div><small>INTÉRÊT (Stock × Inyungu)</small><div class="val" style="color:#7c3aed">@interetStockAgence.ToString("N0") BIF</div></div>
+<div><small>Amahera yitezwe</small><div class="val">@totalCapitalPlusInteret.ToString("N0") BIF</div></div>
+<div><small>Ategereza kwinjira / KWEZI</small><div class="val" style="color:#16a34a;font-size:18px">@capitalParMois.ToString("N0") BIF</div></div>
+<div><small>Ategereza kwinjira / MUSI</small><div class="val" style="color:#2563eb;font-size:18px">@capitalParJour.ToString("N0") BIF</div></div>
+</div>
+<small style="color:#64748b">Formule: CAPITAL = Quantity × Prix d'achat, INTÉRÊT = Quantity × (SellingPrice - PurchasePrice), TOTAL ÷ 12 = ku kwezi, ÷ 30 = ku musi. Kimwe na /agence-stock.</small>
+</div>
+
+<div class="section section-dark">
+<div class="section-title">COMPARAISON — Amahera yinjiye VS Amahera yari yitezwe (Capital + Intérêt)</div>
+<div class="compare-grid">
+<div class="compare-cell" style="background:#f0fdf4"><small>AMAHERA YOSE YINJIYE</small><div class="val" style="color:#14532d">@totalArgentEntre.ToString("N0") BIF</div><small style="color:#64748b">Cash + Atari Cash • Ventes + Barishe Amadeni</small></div>
+<div class="compare-cell" style="background:#f5f3ff"><small>YARI YITEZWE (Capital + Intérêt)</small><div class="val" style="color:#5b21b6">@totalCapitalPlusInteret.ToString("N0") BIF</div><small style="color:#64748b">Stock yose yinjiye kuva kera</small></div>
+<div class="compare-cell" style="background:@(ecartCapital >= 0 ? "#dcfce7" : "#fee2e2")"><small>ITANDUKANIRO</small><div class="val" style="color:@(ecartCapital >= 0 ? "#14532d" : "#991b1b")">@(ecartCapital >= 0 ? "+" : "")@ecartCapital.ToString("N0") BIF</div><small style="color:#64748b">@pourcentageRecupere.ToString("N1")% yabonetse</small></div>
+<div class="compare-cell" style="background:#fffbeb"><small>IGIHEKIRWA</small><div style="font-weight:900;font-size:18px;color:#92400e">@(ecartCapital >= 0 ? "YABONETSE" : "NTIRABONEKA")</div><small style="color:#64748b">@(ecartCapital >= 0 ? "Warengejeho " + ecartCapital.ToString("N0") + " BIF" : "Hasigaye " + (-ecartCapital).ToString("N0") + " BIF")</small></div>
+</div>
+<div style="margin-top:14px">
+<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#64748b"><span>0%</span><span>@pourcentageRecupere.ToString("N1")% yabonetse</span><span>100% = Yabonetse yose</span></div>
+<div class="progress-track"><div class="progress-fill" style="width:@(pourcentageBarre.ToString("N1", System.Globalization.CultureInfo.InvariantCulture))%;background:@(ecartCapital >= 0 ? "linear-gradient(90deg,#16a34a,#22c55e)" : "linear-gradient(90deg,#f59e0b,#ef4444)")"></div></div>
+</div>
+<small style="color:#64748b">Formule: Yinjiye - Yitezwe = Itandukaniro. Niba Itandukaniro ≥ 0 → Yabonetse, niba &lt; 0 → Ntiraboneka — hasigaye ayo.</small>
+</div>
+
+<div class="panel">
+<div class="panel-head">KU MUSI KU MUSI — Cash+Ideni | Amadeni | Barishe | Cash | Bénéfice</div>
 <table>
-<thead><tr><th>Agence</th><th style="text-align:right">Cash</th><th style="text-align:right">Factures Ideni</th><th style="text-align:right">Payé Dettes</th><th style="text-align:right">Yarishwe</th><th style="text-align:right">Dépenses</th><th style="text-align:right">Liquide</th><th style="text-align:right">Inyungu</th></tr></thead>
+<thead><tr><th>Date</th><th class="r">1 Cash + Ideni</th><th class="r">2 Amadeni</th><th class="r">3 Barishe</th><th class="r">4 Cash</th><th class="r">5 Bénéfice</th></tr></thead>
 <tbody>
-@foreach (var a in Agences)
+@if (!ventesParJour.Any()) { <tr><td colspan="6" style="padding:22px;text-align:center;color:#64748b">Nta vente muri periode / agence</td></tr> }
+@foreach (var kv in ventesParJour.OrderByDescending(x => x.Key))
 {
-<tr><td><b>🏪 @a.Nom</b><br/><small style="color:#64748b">@a.NbCash cash • @a.NbDettes dettes</small></td>
-<td class="right bold green">@a.Cash.ToString("N0")</td>
-<td class="right bold red">@a.Dettes.ToString("N0")</td>
-<td class="right bold blue">@a.PaiementDettes.ToString("N0")</td>
-<td class="right bold dark">@a.Yarishwe.ToString("N0")</td>
-<td class="right bold amber">@a.Depenses.ToString("N0")</td>
-<td class="right bold dark">@a.Liquide.ToString("N0")</td>
-<td class="right bold dark">@a.Benefice.ToString("N0")</td></tr>
+<tr>
+<td><b>@kv.Key.ToString("dd/MM/yyyy")</b></td>
+<td class="r">@kv.Value.CashIdeni.ToString("N0")</td>
+<td class="r" style="color:#dc2626;font-weight:700">@kv.Value.AmadeniYatanzwe.ToString("N0")</td>
+<td class="r" style="color:#16a34a;font-weight:700">@kv.Value.BarisheAmadeni.ToString("N0")</td>
+<td class="r">@kv.Value.CashSeul.ToString("N0")</td>
+<td class="r" style="color:#7c3aed;font-weight:700">@kv.Value.Benefice.ToString("N0")</td>
+</tr>
 }
-<tr class="row-total"><td><b>TOTAL AGENCES ZOSE</b></td>
-<td class="right bold">@TotalCash.ToString("N0")</td>
-<td class="right bold">@TotalDettes.ToString("N0")</td>
-<td class="right bold">@TotalPaiementDettes.ToString("N0")</td>
-<td class="right bold">@TotalYarishwe.ToString("N0")</td>
-<td class="right bold">@TotalDepenses.ToString("N0")</td>
-<td class="right bold">@TotalLiquide.ToString("N0") BIF</td>
-<td class="right bold">@TotalBenefice.ToString("N0") BIF</td></tr>
+</tbody>
+<tfoot><tr>
+<td>TOTAL</td>
+<td class="r">@totalVentes.ToString("N0")</td>
+<td class="r" style="color:#dc2626">@totalAmadeniYatanzweTotal.ToString("N0")</td>
+<td class="r" style="color:#16a34a">@totalPaiementsDettes.ToString("N0")</td>
+<td class="r">@totalCashJour.ToString("N0")</td>
+<td class="r" style="color:#7c3aed">@totalInyungu.ToString("N0")</td>
+</tr></tfoot>
+</table>
+</div>
+
+<div class="dash-grid-3">
+<div class="card"><div style="display:flex;justify-content:space-between;gap:10px"><b style="color:#991b1b">Stock iri hafi gushira</b><span class="chip">@stocksFaibles.Count produits</span></div>
+@if (!stocksFaibles.Any()) { <p style="color:#64748b;margin-top:10px">Nta stock iri hafi gushira — vyose ni vyiza</p> }
+@foreach (var s in stocksFaibles.Take(6)) { <div class="row-flex"><span>@s.Nom</span><b style="color:#dc2626">@s.Quantite</b></div> }
+</div>
+<div class="card"><b style="color:#14532d">Produits zigurishwa cane</b>
+@if (!topProduits.Any()) { <p style="color:#64748b;margin-top:10px">Nta vente muri periode</p> }
+@foreach (var p in topProduits.Take(6)) { <div class="row-flex"><span>@p.Nom</span><b>@p.Quantite vendue • @p.Montant.ToString("N0")</b></div> }
+</div>
+<div class="card"><b style="color:#14532d">Agences — Performance</b>
+@foreach (var d in diagnosticParAgence.OrderByDescending(x => x.Total).Take(6)) { <div class="row-flex"><span>@d.NomAgence <small style="color:#64748b">(@d.Nombre)</small></span><b>@d.Total.ToString("N0")</b></div> }
+</div>
+</div>
+
+<div class="panel">
+<div class="panel-head"><span>Détail — Factures (@facturesFiltrees.Count)</span><span>Agence : @(selectedAgenceId == 0 ? "Zose" : agences.FirstOrDefault(a => a.Id == selectedAgenceId)?.Name ?? "")</span></div>
+<table>
+<thead><tr><th>Facture</th><th>Agence</th><th>Mode</th><th class="r">Total</th><th class="r">Payé Vente</th><th class="r">Payé Dette</th><th class="r">Reste</th><th class="r">Inyungu</th><th>Type</th></tr></thead>
+<tbody>
+@if (!facturesFiltrees.Any()) { <tr><td colspan="9" style="padding:22px;text-align:center;color:#64748b">Nta facture muri periode / agence</td></tr> }
+@foreach (var f in facturesFiltrees) {
+<tr><td><b>@f.NumeroFacture</b></td><td>@f.AgenceNom</td><td>@f.ModeNormalise</td><td class="r">@f.Total.ToString("N0")</td><td class="r" style="color:#16a34a;font-weight:700">@f.PayeVente.ToString("N0")</td><td class="r" style="color:#2563eb;font-weight:700">@f.PayeDette.ToString("N0")</td><td class="r" style="color:#dc2626;font-weight:800">@f.Reste.ToString("N0")</td><td class="r" style="color:#7c3aed;font-weight:700">@f.Inyungu.ToString("N0")</td><td><span class="badge @(f.Reste<=0?"badge-ok":"badge-no")">@f.Type</span></td></tr>
+}
 </tbody></table>
 </div>
-}
-<div class="no-print bottom-actions">
-<button class="btn-retour" @onclick="RetourMenu">⬅ Retour au Menu Principal</button>
-<button class="btn-vente" @onclick='() => Nav.NavigateTo("/vente", true)'>🛒 Aller à Vente</button>
-<button class="btn-dettes" @onclick='() => Nav.NavigateTo("/paiement-dettes", true)'>🧾 Paiement Dettes</button>
-<button class="btn-print" @onclick="Imprimer">🖨️ Imprimer</button>
-</div>
-<div class="print-only print-footer">
-<div class="sign-row"><div><div class="sign-line">Préparé par / Caissier</div></div><div><div class="sign-line">Vérifié par / Gérant</div></div></div>
-<div class="print-thanks">Merci de votre confiance - Jackson Business Center</div>
-</div>
-}
-</div></div>
 
-<style>
-    .dash-page { min-height:100vh; background:linear-gradient(135deg,#f0fdf4,#dcfce7,#ecfdf5); padding:18px; font-family:Segoe UI,system-ui,sans-serif; color:#0f172a; }
-    .dash-wrap { max-width:1250px; margin:0 auto; }
-    .topbar { background:#fff; border:1.5px solid #bbf7d0; border-radius:18px; padding:16px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; box-shadow:0 6px 20px rgba(21,101,52,.08); }
-    .top-left { display:flex; gap:14px; align-items:center; } .top-left h1 { margin:0; font-size:22px; color:#14532d; } .top-left p { margin:2px 0 0; font-size:12px; color:#64748b; font-weight:600; }
-    .top-right { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-    .btn-retour { background:#14532d; color:#fff; border:none; padding:10px 16px; border-radius:999px; font-weight:800; cursor:pointer; }
-    .date-box { display:flex; gap:6px; align-items:center; background:#f0fdf4; border:1.5px solid #86efac; border-radius:999px; padding:6px 10px; } .date-box input { border:none; background:transparent; font-weight:700; outline:none; }
-    .btn-today { background:#e2e8f0; border:none; padding:10px 14px; border-radius:999px; font-weight:800; cursor:pointer; } .btn-print { background:#facc15; color:#14532d; border:none; padding:10px 14px; border-radius:999px; font-weight:800; cursor:pointer; }
-    .totaux-title { font-size:16px; font-weight:900; color:#14532d; margin:16px 0 10px; }
-    .totaux-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
-    .total-card { background:#fff; border-radius:16px; padding:16px; border:1.5px solid #e2e8f0; box-shadow:0 4px 14px rgba(0,0,0,.05); border-top:5px solid #22c55e; } .total-card small { display:block; font-size:11px; font-weight:800; color:#64748b; line-height:1.4; letter-spacing:.4px; } .total-card b { display:block; font-size:21px; margin:8px 0 2px; color:#0f172a; } .total-card span { font-size:12px; color:#64748b; }
-    .total-red { border-top-color:#ef4444; } .total-blue { border-top-color:#3b82f6; } .total-amber { border-top-color:#f59e0b; } .total-liquide { border-top-color:#14532d; background:linear-gradient(135deg,#f0fdf4,#dcfce7); } .total-benefice { border-top-color:#facc15; background:#14532d; color:#fff; } .total-benefice small, .total-benefice span { color:#bbf7d0; } .total-benefice b { color:#fff; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:14px; margin-top:6px; }
-    .card { background:#fff; border-radius:18px; padding:18px; border:1.5px solid #e2e8f0; box-shadow:0 6px 18px rgba(0,0,0,.06); border-left:5px solid #22c55e; }
-    .card-top { display:flex; justify-content:space-between; align-items:center; } .icon { font-size:26px; } .badge { font-size:11px; font-weight:800; padding:5px 10px; border-radius:999px; background:#dcfce7; color:#166534; }
-    .card-agence { font-size:19px; font-weight:900; color:#14532d; margin-top:10px; }
-    .ligne { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed #f1f5f9; font-size:14px; } .ligne-yarishwe { background:#eff6ff; padding:8px; border-radius:8px; font-weight:800; } .ligne-total { background:#f0fdf4; padding:8px; border-radius:8px; font-weight:800; } .ligne-benefice { background:#fefce8; padding:8px; border-radius:8px; }
-    .green { color:#16a34a; } .red { color:#dc2626; } .blue { color:#2563eb; } .amber { color:#d97706; } .dark { color:#14532d; }
-    .mini { display:flex; justify-content:space-between; font-size:12px; color:#64748b; margin-top:10px; } .bar { height:7px; background:#f1f5f9; border-radius:999px; margin-top:8px; overflow:hidden; } .fill { height:100%; background:#22c55e; }
-    .table-box { background:#fff; border-radius:16px; border:1.5px solid #bbf7d0; overflow:hidden; margin-top:16px; } .table-title { display:flex; justify-content:space-between; padding:14px 16px; background:#f0fdf4; font-weight:800; color:#14532d; } .table-title-right { color:#64748b; font-size:13px; font-weight:600; }
-    table { width:100%; border-collapse:collapse; font-size:13px; } th { text-align:left; padding:12px 12px; background:#dcfce7; color:#14532d; font-size:12px; } td { padding:12px; border-bottom:1px solid #f1f5f9; } .right { text-align:right; } .bold { font-weight:800; }
-    .row-total { background:#14532d; color:#fff; } .row-total td { border:none; }
-    .bottom-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; } .btn-vente { background:#fff; color:#14532d; border:1.5px solid #86efac; padding:10px 16px; border-radius:999px; font-weight:800; cursor:pointer; } .btn-dettes { background:#fff; color:#2563eb; border:1.5px solid #93c5fd; padding:10px 16px; border-radius:999px; font-weight:800; cursor:pointer; }
-    .loading, .empty { text-align:center; padding:30px; background:#fff; border-radius:14px; margin-top:14px; }
-    .print-header { display:none; text-align:center; border-bottom:3px solid #14532d; padding-bottom:12px; margin-bottom:14px; } .print-header h1 { margin:0; color:#14532d; font-size:28px; } .print-sub { font-size:13px; color:#475569; } .print-header h2 { margin:10px 0 2px; color:#14532d; font-size:19px; } .print-date { font-size:13px; }
-    .print-footer { display:none; margin-top:26px; } .sign-row { display:flex; justify-content:space-between; } .sign-line { border-top:1px solid #000; padding-top:5px; width:220px; text-align:center; } .print-thanks { text-align:center; font-size:11px; color:#64748b; margin-top:14px; }
-    @@media print { .sidebar, .top-row, .nav-menu, .navbar, .nav-scrollable, header, footer, .no-print { display:none !important; } body, .page, main, article, .content, .container-fluid { margin:0 !important; padding:0 !important; width:100% !important; max-width:100% !important; background:#fff !important; } .print-only, .print-header, .print-footer { display:block !important; } .dash-page { padding:0 !important; background:#fff !important; } .card, .table-box, .total-card { box-shadow:none !important; break-inside:avoid; } table { font-size:11px !important; } th { background:#eee !important; color:#000 !important; } @@page { margin:12mm; } }
-    @@media screen { .print-only, .print-header, .print-footer { display:none !important; } }
-</style>
+<div class="quick">
+<button @onclick='()=>Nav.NavigateTo("/vente")' class="btn-quick" style="background:#16a34a">Igurisha/Facture</button>
+<button @onclick='()=>Nav.NavigateTo("/paiement-dettes")' class="btn-quick" style="background:#dc2626">Aho abakiriya barihira amadeni</button>
+<button @onclick='()=>Nav.NavigateTo("/entrepot")' class="btn-quick" style="background:#2563eb">Sitoke</button>
+<button @onclick='()=>Nav.NavigateTo("/validation-commandes")' class="btn-quick" style="background:#f59e0b">Kwemeza ama komande</button>
+</div>
+
+</div>
+</div>
 
 @code {
-    private bool chargement = true;
-    private DateTime DateChoisie = DateTime.Today;
-    private List<AgenceRow> Agences = new();
-    private decimal TotalCash => Agences.Sum(x => x.Cash);
-    private int TotalNbCash => Agences.Sum(x => x.NbCash);
-    private decimal TotalDettes => Agences.Sum(x => x.Dettes);
-    private int TotalNbDettes => Agences.Sum(x => x.NbDettes);
-    private decimal TotalPaiementDettes => Agences.Sum(x => x.PaiementDettes);
-    private decimal TotalYarishwe => Agences.Sum(x => x.Yarishwe);
-    private decimal TotalDepenses => Agences.Sum(x => x.Depenses);
-    private int TotalNbDepenses => Agences.Sum(x => x.NbDepenses);
-    private decimal TotalLiquide => Agences.Sum(x => x.Liquide);
-    private decimal TotalBenefice => Agences.Sum(x => x.Benefice);
-
-    protected override async Task OnInitializedAsync() => await Charger();
-   private void RetourMenu()
-{
-    // SANS history.back, SANS force reload (true)
-    // True yapfa session -> Login. Sans true, session iraguma, NavMenu iragaragara.
-    Nav.NavigateTo("/vente");
-}
-    private async Task Aujourdhui() { DateChoisie = DateTime.Today; await Charger(); }
-    private async Task Imprimer() => await JS.InvokeVoidAsync("window.print");
-    private decimal GetPourcent(decimal v, decimal t) { if (t <= 0) return 0; var p = (v / t) * 100; if (p < 0) p = 0; if (p > 100) p = 100; return Math.Round(p, 1); }
-
-    private async Task Charger()
+    private DateTime dateDebut = DateTime.Today;
+    private DateTime dateFin = DateTime.Today;
+    private bool toutesPeriodes = false;
+    private int selectedAgenceId = 0;
+    private int totalLignesDB = 0;
+    private string dernierClic = "Nta clic iraba";
+    private string messageErreur = "";
+    private List<Agence> agences = new();
+    private List<DiagnosticVM> diagnosticParAgence = new();
+    private List<StockFaibleVM> stocksFaibles = new();
+    private List<TopProduitVM> topProduits = new();
+    private decimal totalFactures, totalVentes, ventesCash, ventesMobile, ventesBanque, ventesAutres, dettesDonnees;
+    private decimal totalPaiementsDettes, dettesPayeesCash, dettesPayeesMobile, dettesPayeesBanque, dettesPayeesAutres, dettesPayeesNonCash;
+    private decimal cashVentesSeules, nonCashVentes, totalCashJour, totalNonCashJour, grandTotal, totalInyungu, totalDepenses, caisseRestante;
+    private decimal inyunguVentes, inyunguDettes;
+    private int nbFacturesCash, nbFacturesDette, nbFacturesTotal;
+    private List<FactureDashboardVM> facturesFiltrees = new();
+    private decimal totalAmadeniYatanzweTotal = 0;
+    private List<AgenceStock> filteredStocksCapital = new();
+    private decimal capitalStockAgence = 0;
+    private decimal interetStockAgence = 0;
+    private decimal totalArgentEntre => grandTotal;
+    private decimal ecartCapital => totalArgentEntre - totalCapitalPlusInteret;
+    private decimal pourcentageRecupere => totalCapitalPlusInteret > 0 ? (totalArgentEntre / totalCapitalPlusInteret * 100) : 0;
+    private decimal pourcentageBarre => pourcentageRecupere > 100 ? 100 : (pourcentageRecupere < 0 ? 0 : pourcentageRecupere);
+    private decimal totalCapitalPlusInteret => capitalStockAgence + interetStockAgence;
+    private decimal capitalParMois => totalCapitalPlusInteret > 0 ? totalCapitalPlusInteret / 12 : 0;
+    private decimal capitalParJour => capitalParMois > 0 ? capitalParMois / 30 : 0;
+    private Dictionary<DateTime, JourVM> ventesParJour = new();
+    protected override async Task OnInitializedAsync() { agences = await Db.Agences.OrderBy(a => a.Name).ToListAsync(); await ChargerDonnees(); }
+    private async Task OnPeriodeChanged() { dernierClic = "Date changée : " + DateTime.Now.ToString("HH:mm:ss"); toutesPeriodes = false; if (dateFin < dateDebut) dateFin = dateDebut; await ChargerDonnees(); }
+    private async Task ChoisirPeriode(int p) { dernierClic = "Bouton " + (p == 0 ? "Uyu munsi" : "Ibihe vyose") + " : " + DateTime.Now.ToString("HH:mm:ss"); toutesPeriodes = (p == 1); if (p == 0) { dateDebut = DateTime.Today; dateFin = DateTime.Today; } await ChargerDonnees(); }
+    private bool EstDansPeriode(DateTime d) { if (toutesPeriodes) return true; var dt = d.Date; return dt >= dateDebut.Date && dt <= dateFin.Date; }
+    private int GetAgenceReelle(Facture f, Dictionary<int,int> stockAgence) { if (f.FactureItems != null && f.FactureItems.Any()) { foreach (var fi in f.FactureItems) { if (stockAgence.TryGetValue(fi.AgenceStockId, out var ag)) return ag; } } return f.AgenceId; }
+    private bool EstAgenceFacture(Facture f, Dictionary<int,int> stockAgence, int agenceCiblee) { if (agenceCiblee == 0) return true; if (f.AgenceId == agenceCiblee) return true; if (f.FactureItems != null) { foreach (var fi in f.FactureItems) { if (stockAgence.TryGetValue(fi.AgenceStockId, out var ag) && ag == agenceCiblee) return true; } } return false; }
+    private int? GetDepenseAgenceId(object d) { try { var prop = d.GetType().GetProperty("AgenceId"); if (prop == null) return null; var v = prop.GetValue(d); if (v == null) return null; return Convert.ToInt32(v); } catch { return null; } }
+    private string GetPropString(object o, params string[] noms) { foreach (var n in noms) { try { var p = o.GetType().GetProperty(n); if (p != null) { var v = p.GetValue(o); if (v != null) return v.ToString() ?? ""; } } catch { } } return ""; }
+    private decimal GetPropDecimal(object o, params string[] noms) { foreach (var n in noms) { try { var p = o.GetType().GetProperty(n); if (p != null) { var v = p.GetValue(o); if (v != null) return Convert.ToDecimal(v); } } catch { } } return 0; }
+    private async Task OnAgenceChanged() { dernierClic = "Agence changée → " + selectedAgenceId + " : " + DateTime.Now.ToString("HH:mm:ss"); await ChargerDonnees(); StateHasChanged(); }
+    private async Task ChargerDonnees()
     {
-        chargement = true;
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var jour = DateChoisie.Date;
-        var dictNoms = new Dictionary<int, string>();
-        try { var depots = await db.Depots.ToListAsync(); foreach (var d in depots) { if (!string.IsNullOrWhiteSpace(d.Nom)) dictNoms[d.Id] = d.Nom; } } catch { }
-        string NomAgence(int? agenceId)
+        messageErreur = "";
+        var agenceGardee = selectedAgenceId; var periodeGardee = toutesPeriodes; var debutGarde = dateDebut; var finGardee = dateFin;
+        dernierClic = "ChargerDonnees — Agence=" + agenceGardee + " : " + DateTime.Now.ToString("HH:mm:ss");
+        totalFactures = totalVentes = ventesCash = ventesMobile = ventesBanque = ventesAutres = dettesDonnees = 0;
+        totalPaiementsDettes = dettesPayeesCash = dettesPayeesMobile = dettesPayeesBanque = dettesPayeesAutres = dettesPayeesNonCash = 0;
+        cashVentesSeules = nonCashVentes = totalCashJour = totalNonCashJour = grandTotal = totalInyungu = totalDepenses = caisseRestante = 0;
+        inyunguVentes = inyunguDettes = 0; nbFacturesCash = nbFacturesDette = nbFacturesTotal = 0;
+        totalAmadeniYatanzweTotal = 0;
+        capitalStockAgence = 0;
+        interetStockAgence = 0;
+        ventesParJour.Clear();
+        facturesFiltrees.Clear(); diagnosticParAgence.Clear(); stocksFaibles.Clear(); topProduits.Clear();
+        try {
+        var db = Db;
+        if (agences == null || !agences.Any()) agences = await db.Agences.OrderBy(a => a.Name).ToListAsync();
+        var toutesFactures = await db.Factures.Include(f => f.Client).Include(f => f.FactureItems).ToListAsync();
+        totalLignesDB = toutesFactures.Count;
+        var agenceNoms = agences.ToDictionary(a => a.Id, a => a.Name);
+        var stocks = await db.AgenceStocks.ToListAsync();
+        var stockAgence = stocks.ToDictionary(s => s.Id, s => s.AgenceId);
+        var stocksPrix = stocks.ToDictionary(s => s.Id, s => s.PurchasePrice);
+        var stockNoms = stocks.ToDictionary(s => s.Id, s => GetPropString(s, "ProductName", "NomProduit", "Nom", "Name", "Designation"));
+        if (agenceGardee == 0)
+            filteredStocksCapital = stocks.ToList();
+        else
+            filteredStocksCapital = stocks.Where(s => s.AgenceId == agenceGardee).ToList();
+        var quantiteVendueParStock = new Dictionary<int, decimal>();
+        foreach (var f in toutesFactures)
         {
-            if (agenceId.HasValue && agenceId.Value != 0 && dictNoms.TryGetValue(agenceId.Value, out var n)) return n;
-            if (agenceId.HasValue && agenceId.Value != 0) return "Agence #" + agenceId.Value;
-            return "Agence Principale";
+            if (f.FactureItems == null) continue;
+            foreach (var fi in f.FactureItems)
+            {
+                if (!stockAgence.TryGetValue(fi.AgenceStockId, out var agVente)) continue;
+                if (agenceGardee != 0 && agVente != agenceGardee) continue;
+                if (!quantiteVendueParStock.ContainsKey(fi.AgenceStockId))
+                    quantiteVendueParStock[fi.AgenceStockId] = 0;
+                quantiteVendueParStock[fi.AgenceStockId] += fi.Quantite;
+            }
         }
-        var factures = await db.Factures.Where(f => !string.IsNullOrEmpty(f.NumeroFacture) && !f.NumeroFacture.StartsWith("MANUEL") && !f.NumeroFacture.StartsWith("DETTE") && !f.NumeroFacture.StartsWith("SAISIE")).ToListAsync();
-        var dict = new Dictionary<string, AgenceRow>(StringComparer.OrdinalIgnoreCase);
-        AgenceRow GetOrCreate(string nom) { if (string.IsNullOrWhiteSpace(nom)) nom = "Agence Principale"; if (!dict.TryGetValue(nom, out var r)) { r = new AgenceRow { Nom = nom }; dict[nom] = r; } return r; }
+        capitalStockAgence = 0;
+        interetStockAgence = 0;
+        foreach (var s in filteredStocksCapital)
+        {
+            quantiteVendueParStock.TryGetValue(s.Id, out var qtyVendue);
+            var qtyTotale = s.Quantity + qtyVendue;
+            capitalStockAgence += qtyTotale * s.PurchasePrice;
+            interetStockAgence += qtyTotale * (s.SellingPrice - s.PurchasePrice);
+        }
+        diagnosticParAgence = toutesFactures.GroupBy(f => GetAgenceReelle(f, stockAgence)).Select(g => new DiagnosticVM { AgenceId = g.Key, NomAgence = agenceNoms.ContainsKey(g.Key) ? agenceNoms[g.Key] : ("AgenceId=" + g.Key), Nombre = g.Count(), Total = g.Sum(x => x.TotalMontant) }).OrderByDescending(x => x.Nombre).ToList();
+        var factures = toutesFactures.Where(f => EstAgenceFacture(f, stockAgence, agenceGardee)).ToList();
+        var topDict = new Dictionary<int, TopProduitVM>();
         foreach (var f in factures)
         {
-            var row = GetOrCreate(NomAgence(f.AgenceId));
-            if (f.DateFacture.Date == jour && GetMode(f) == "CASH" && GetPayeFacture(f) > 0) { row.Cash += GetPayeFacture(f); row.NbCash++; }
-            if (f.DateFacture.Date == jour && GetResteDette(f) > 0) { row.Dettes += GetResteDette(f); row.NbDettes++; }
-            if (GetPayeFacture(f) > 0 && GetDatePaiement(f).Date == jour) { bool dejaCash = (f.DateFacture.Date == jour && GetMode(f) == "CASH"); if (!dejaCash) { row.PaiementDettes += GetPayeFacture(f); row.NbPaiementDettes++; } }
+            try {
+            var agenceReelle = GetAgenceReelle(f, stockAgence);
+            var numeroAffichage = string.IsNullOrWhiteSpace(f.NumeroFacture) ? ("(sans numéro) #" + f.Id) : f.NumeroFacture;
+            var payeTotal = GetPayeFacture(f); var reste = GetResteDette(f); var mode = GetModeNormalise(f); var datePaiement = GetDatePaiement(f);
+            bool aPaiementDette = APaiementDette(f);
+            bool venteDansPeriode = EstDansPeriode(f.DateFacture);
+            bool paiementDetteDansPeriode = aPaiementDette && EstDansPeriode(datePaiement);
+            decimal payeVente = 0, payeDette = 0; if (aPaiementDette) payeDette = payeTotal; else payeVente = payeTotal;
+            string cat = CatMode(mode);
+            if (venteDansPeriode) { totalFactures += f.TotalMontant; totalVentes += f.TotalMontant; nbFacturesTotal++; if (cat == "CASH") ventesCash += f.TotalMontant; else if (cat == "MOBILE") ventesMobile += f.TotalMontant; else if (cat == "BANQUE") ventesBanque += f.TotalMontant; else ventesAutres += f.TotalMontant; if (reste > 0) { dettesDonnees += reste; nbFacturesDette++; } else nbFacturesCash++; }
+            if (paiementDetteDansPeriode)
+            {
+                totalPaiementsDettes += payeDette;
+                if (cat == "CASH") dettesPayeesCash += payeDette;
+                else if (cat == "MOBILE") dettesPayeesMobile += payeDette;
+                else if (cat == "BANQUE") dettesPayeesBanque += payeDette;
+                else dettesPayeesAutres += payeDette;
+                if (cat != "CASH") dettesPayeesNonCash += payeDette;
+                DateTime jourPaiement2 = datePaiement.Date;
+                if (!ventesParJour.ContainsKey(jourPaiement2))
+                    ventesParJour[jourPaiement2] = new JourVM();
+                var lignePaiement2 = ventesParJour[jourPaiement2];
+                lignePaiement2.BarisheAmadeni += payeDette;
+                if (cat == "CASH") lignePaiement2.CashSeul += payeDette;
+                ventesParJour[jourPaiement2] = lignePaiement2;
+            }
+            bool ventePayeDansPeriode = (!aPaiementDette) && venteDansPeriode;
+            if (ventePayeDansPeriode) { if (cat == "CASH") cashVentesSeules += payeVente; else nonCashVentes += payeVente; }
+            decimal inyunguFacture = 0;
+            if (paiementDetteDansPeriode && reste <= 0) { foreach (var fi in f.FactureItems) { stocksPrix.TryGetValue(fi.AgenceStockId, out var achat); inyunguFacture += (fi.PrixDeVente - achat) * fi.Quantite; } inyunguDettes += inyunguFacture; totalInyungu += inyunguFacture; }
+            else if (ventePayeDansPeriode && reste <= 0) { foreach (var fi in f.FactureItems) { stocksPrix.TryGetValue(fi.AgenceStockId, out var achat); inyunguFacture += (fi.PrixDeVente - achat) * fi.Quantite; } inyunguVentes += inyunguFacture; totalInyungu += inyunguFacture; }
+            if (venteDansPeriode)
+            {
+                if (f.EstDette || reste > 0)
+                    totalAmadeniYatanzweTotal += f.TotalMontant;
+                DateTime jourVente = f.DateFacture.Date;
+                if (!ventesParJour.ContainsKey(jourVente))
+                    ventesParJour[jourVente] = new JourVM();
+                var ligneVente = ventesParJour[jourVente];
+                ligneVente.CashIdeni += f.TotalMontant;
+                if (f.EstDette || reste > 0)
+                    ligneVente.AmadeniYatanzwe += f.TotalMontant;
+                if (cat == "CASH")
+                    ligneVente.CashSeul += payeVente;
+                ligneVente.Benefice += inyunguFacture;
+                ventesParJour[jourVente] = ligneVente;
+            }
+            if (venteDansPeriode) { foreach (var fi in f.FactureItems) { if (!topDict.TryGetValue(fi.AgenceStockId, out var tp)) { tp = new TopProduitVM { Nom = stockNoms.TryGetValue(fi.AgenceStockId, out var nn) && !string.IsNullOrWhiteSpace(nn) ? nn : ("Produit #" + fi.AgenceStockId) }; topDict[fi.AgenceStockId] = tp; } tp.Quantite += fi.Quantite; tp.Montant += fi.PrixDeVente * fi.Quantite; } }
+            if (venteDansPeriode || paiementDetteDansPeriode) { agenceNoms.TryGetValue(agenceReelle, out var nomAg); facturesFiltrees.Add(new FactureDashboardVM { NumeroFacture = numeroAffichage, AgenceNom = nomAg ?? ("#" + agenceReelle), ModeNormalise = mode, Total = f.TotalMontant, PayeVente = (ventePayeDansPeriode ? payeVente : 0), PayeDette = (paiementDetteDansPeriode ? payeDette : 0), Reste = reste, Inyungu = inyunguFacture, Type = (reste <= 0 ? "PAYÉE" : "DETTE") }); }
+            } catch { continue; }
         }
-        try { var depenses = await db.Depenses.ToListAsync(); foreach (var d in depenses) { if (d.DateDepense.Date != jour) continue; var row = GetOrCreate(NomAgence(d.AgenceId)); row.Depenses += d.Montant; row.NbDepenses++; } } catch { }
-        foreach (var r in dict.Values) { r.Yarishwe = r.Cash + r.PaiementDettes; r.Liquide = r.Yarishwe; r.Benefice = r.Yarishwe - r.Depenses; }
-        Agences = dict.Values.OrderByDescending(x => x.Yarishwe).ToList();
-        chargement = false;
+        topProduits = topDict.Values.OrderByDescending(x => x.Montant).ToList();
+        stocksFaibles = stocks.Where(s => agenceGardee == 0 || s.AgenceId == agenceGardee).Select(s => new StockFaibleVM { Nom = s.ProductName, Quantite = s.Quantity }).Where(x => x.Quantite <= 5).OrderBy(x => x.Quantite).ToList();
+        totalCashJour = cashVentesSeules + dettesPayeesCash; totalNonCashJour = nonCashVentes + dettesPayeesNonCash; grandTotal = totalCashJour + totalNonCashJour;
+        facturesFiltrees = facturesFiltrees.OrderByDescending(x => x.Total).ToList();
+        try { var depenses = await db.Depenses.ToListAsync(); var depensesFiltrees = depenses.Where(d => agenceGardee == 0 || GetDepenseAgenceId(d) == null || GetDepenseAgenceId(d) == agenceGardee).ToList(); totalDepenses = periodeGardee ? depensesFiltrees.Sum(d => d.Montant) : depensesFiltrees.Where(d => EstDansPeriode(d.DateDepense)).Sum(d => d.Montant); } catch { totalDepenses = 0; }
+        caisseRestante = totalCashJour - totalDepenses;
+        } catch (Exception ex) { messageErreur = "Ikosa : " + ex.Message; }
+        selectedAgenceId = agenceGardee; toutesPeriodes = periodeGardee; dateDebut = debutGarde; dateFin = finGardee; StateHasChanged();
     }
-    private decimal GetResteDette(Facture f) { decimal reste = f.TotalMontant; if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Dette:")) { try { var part = f.QrCodeData.Split("Dette:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal d)) reste = d; } catch { } } return reste; }
-    private decimal GetPayeFacture(Facture f) { decimal paye = 0; if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Paye:")) { try { var part = f.QrCodeData.Split("Paye:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal p)) paye = p; } catch { } } if (paye == 0 && !string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.StartsWith("SYNC:")) paye = f.TotalMontant - GetResteDette(f); return paye; }
-    private string GetMode(Facture f) { if (string.IsNullOrEmpty(f.QrCodeData)) return "-"; var part = f.QrCodeData.Split("|")[0].Trim(); return string.IsNullOrWhiteSpace(part) ? "-" : part; }
-    private DateTime GetDatePaiement(Facture f) { if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Date:")) { try { var part = f.QrCodeData.Split("Date:")[1].Split("|")[0].Trim(); if (DateTime.TryParse(part, out var d)) return d; } catch { } } return f.DateFacture; }
-    private class AgenceRow { public string Nom { get; set; } = ""; public decimal Cash { get; set; } public int NbCash { get; set; } public decimal Dettes { get; set; } public int NbDettes { get; set; } public decimal PaiementDettes { get; set; } public int NbPaiementDettes { get; set; } public decimal Yarishwe { get; set; } public decimal Depenses { get; set; } public int NbDepenses { get; set; } public decimal Liquide { get; set; } public decimal Benefice { get; set; } }
+    private string CatMode(string mode) { if (mode == "CASH") return "CASH"; if (mode == "MOBILE MONEY" || mode == "AIRTEL MONEY" || mode == "LUMICASH") return "MOBILE"; if (mode == "BANQUE" || mode == "BIJE" || mode == "BANCOBU" || mode == "COOPEC") return "BANQUE"; return "AUTRES"; }
+    private decimal ParseDecimal(string s) { if (string.IsNullOrWhiteSpace(s)) return 0; s = s.Trim().Replace(",", "."); decimal.TryParse(s, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v); return v; }
+    private string NettoyerQr(Facture f) { var q = f.QrCodeData ?? ""; if (q.StartsWith("SYNC:")) { var idx = q.IndexOf("|"); if (idx >= 0) q = q.Substring(idx + 1); } return q; }
+   private decimal GetPayeFacture(Facture f)
+{
+    if (!f.EstDette) return f.TotalMontant;
+    decimal paye = 0;
+    if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Paye:"))
+    {
+        try
+        {
+            var part = f.QrCodeData.Split("Paye:")[1].Split("|")[0].Trim();
+            if (decimal.TryParse(part, out decimal p)) paye = p;
+        }
+        catch { }
+    }
+    if (paye == 0 && !string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.StartsWith("SYNC:"))
+        paye = f.TotalMontant - GetResteDette(f);
+    return paye;
+}
+   private decimal GetResteDette(Facture f)
+{
+    if (!f.EstDette) return 0;
+    decimal reste = f.TotalMontant;
+    if (!string.IsNullOrEmpty(f.QrCodeData) && f.QrCodeData.Contains("Dette:"))
+    {
+        try
+        {
+            var part = f.QrCodeData.Split("Dette:")[1].Split("|")[0].Trim();
+            if (decimal.TryParse(part, out decimal d)) reste = d;
+        }
+        catch { }
+    }
+    return reste;
+}
+    private bool APaiementDette(Facture f)
+{
+    if (!f.EstDette) return false;
+    var paye = GetPayeFacture(f);
+    if (paye <= 0) return false;
+    var q = NettoyerQr(f);
+    if (f.EstDette) return true;
+    if (ADatePaiementSepare(f)) return true;
+    if (q.Contains("Dette:"))
+    {
+        try
+        {
+            var detteQr = ParseDecimal(q.Split("Dette:")[1].Split("|")[0]);
+            if (detteQr > 0) return true;
+        }
+        catch { }
+    }
+    return false;
+}
+    private string GetModeNormalise(Facture f) { var q = NettoyerQr(f); var brut = q.Contains("|") ? q.Split("|")[0].Trim() : q.Trim(); if (string.IsNullOrWhiteSpace(brut)) return "CASH"; brut = brut.ToUpperInvariant(); if (brut == "MOBILE_MONEY") return "MOBILE MONEY"; if (brut == "BANK") return "BANQUE"; if (brut == "AIRTEL_MONEY") return "AIRTEL MONEY"; return brut; }
+    private DateTime GetDatePaiement(Facture f) { var q = NettoyerQr(f); if (q.Contains("Date:")) { try { var part = q.Split("Date:")[1].Split("|")[0].Trim(); if (DateTime.TryParse(part, out var d)) return d; } catch { } } return f.DateFacture; }
+    private bool ADatePaiementSepare(Facture f)
+    {
+        var q = NettoyerQr(f);
+        if (!q.Contains("Date:")) return false;
+        try
+        {
+            var part = q.Split("Date:")[1].Split("|")[0].Trim();
+            if (DateTime.TryParse(part, out var d))
+            {
+                return Math.Abs((d - f.DateFacture).TotalMinutes) > 1;
+            }
+        }
+        catch { }
+        return false;
+    }
+    private class FactureDashboardVM { public string NumeroFacture { get; set; } = ""; public string AgenceNom { get; set; } = ""; public string ModeNormalise { get; set; } = ""; public decimal Total { get; set; } public decimal PayeVente { get; set; } public decimal PayeDette { get; set; } public decimal Reste { get; set; } public decimal Inyungu { get; set; } public string Type { get; set; } = ""; }
+    private class DiagnosticVM { public int AgenceId { get; set; } public string NomAgence { get; set; } = ""; public int Nombre { get; set; } public decimal Total { get; set; } }
+    private class StockFaibleVM { public string Nom { get; set; } = ""; public decimal Quantite { get; set; } }
+    private class TopProduitVM { public string Nom { get; set; } = ""; public decimal Quantite { get; set; } public decimal Montant { get; set; } }
+    private class JourVM { public decimal CashIdeni { get; set; } public decimal AmadeniYatanzwe { get; set; } public decimal BarisheAmadeni { get; set; } public decimal CashSeul { get; set; } public decimal Benefice { get; set; } }
 }
