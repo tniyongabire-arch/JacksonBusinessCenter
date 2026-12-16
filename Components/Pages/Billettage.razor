@@ -406,15 +406,60 @@ else
     private string NettoyerQr(Facture f) { var q = f.QrCodeData ?? ""; if (q.StartsWith("SYNC:")) { var idx = q.IndexOf("|"); if (idx >= 0) q = q.Substring(idx + 1); } return q; }
     private decimal ParseDecimal(string s) { if (string.IsNullOrWhiteSpace(s)) return 0; s = s.Trim().Replace(",", "."); decimal.TryParse(s, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v); return v; }
     private string GetModeNormalise(Facture f) { var q = NettoyerQr(f); var brut = q.Contains("|") ? q.Split("|")[0].Trim() : q.Trim(); if (string.IsNullOrWhiteSpace(brut)) return "CASH"; brut = brut.ToUpperInvariant(); if (brut == "MOBILE_MONEY") return "MOBILE MONEY"; if (brut == "BANK") return "BANQUE"; if (brut == "AIRTEL_MONEY") return "AIRTEL MONEY"; return brut; }
-    private string CatMode(string mode) { if (mode == "CASH") return "CASH"; if (mode == "MOBILE MONEY" || mode == "AIRTEL MONEY" || mode == "LUMICASH") return "MOBILE"; if (mode == "BANQUE" || mode == "BIJE" || mode == "BANCOBU" || mode == "COOPEC") return "BANQUE"; return "AUTRES"; }
-    private decimal GetPayeFacture(Facture f) { if (!f.EstDette) return f.TotalMontant; decimal paye = 0; if (!string.IsNullOrEmpty(f.QrCodeData) && NettoyerQr(f).Contains("Paye:")) { try { var part = NettoyerQr(f).Split("Paye:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal p)) paye = p; } catch { } } return paye; }
-    private decimal GetResteDette(Facture f) { if (f.EstDette) return f.TotalMontant - GetPayeFacture(f); return 0; }
+    private string CatMode(string mode)
+    {
+        if (string.IsNullOrWhiteSpace(mode)) return "CASH";
+        mode = mode.Trim().ToUpperInvariant();
+        if (mode == "CASH" || mode == "ESPECES" || mode == "LIQUIDE" || mode == "EN ESPECES")
+            return "CASH";
+        if (mode == "MOBILE MONEY" || mode == "AIRTEL MONEY" || mode == "LUMICASH" || mode == "MOBILE_MONEY" || mode == "AIRTEL_MONEY" || mode == "MOBILE")
+            return "MOBILE";
+        if (mode == "BANQUE" || mode == "BIJE" || mode == "BANCOBU" || mode == "COOPEC" || mode == "BANK" || mode == "TT" || mode == "VIREMENT" || mode == "TRANSFERT")
+            return "BANQUE";
+        return "AUTRES";
+    }
+    private decimal GetPayeFacture(Facture f)
+    {
+        if (!f.EstDette) return f.TotalMontant;
+        if (!string.IsNullOrEmpty(f.QrCodeData) && NettoyerQr(f).Contains("Paye:"))
+        {
+            try { var part = NettoyerQr(f).Split("Paye:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal p)) return p; } catch { }
+        }
+        return 0;
+    }
+    private decimal GetResteDette(Facture f)
+    {
+        if (!f.EstDette) return 0;
+        if (!string.IsNullOrEmpty(f.QrCodeData) && NettoyerQr(f).Contains("Dette:"))
+        {
+            try { var part = NettoyerQr(f).Split("Dette:")[1].Split("|")[0].Trim(); if (decimal.TryParse(part, out decimal d)) return d; } catch { }
+        }
+        return f.TotalMontant - GetPayeFacture(f);
+    }
+    private bool APaiementDetteAncien(Facture f)
+    {
+        if (!f.EstDette) return false;
+        if (GetPayeFacture(f) <= 0) return false;
+        return true;
+    }
     private DateTime GetDatePaiement(Facture f) { var q = NettoyerQr(f); if (q.Contains("Date:")) { try { var part = q.Split("Date:")[1].Split("|")[0].Trim(); if (DateTime.TryParse(part, out var d)) return d; } catch { } } return f.DateFacture; }
-    private bool ADatePaiementSepare(Facture f) { var q = NettoyerQr(f); if (!q.Contains("Date:")) return false; try { var part = q.Split("Date:")[1].Split("|")[0].Trim(); if (DateTime.TryParse(part, out var d)) return Math.Abs((d - f.DateFacture).TotalMinutes) > 1; } catch { } return false; }
-    private bool APaiementDette(Facture f) { if (!f.EstDette) return false; var paye = GetPayeFacture(f); if (paye <= 0) return false; var q = NettoyerQr(f); if (f.EstDette) return true; if (ADatePaiementSepare(f)) return true; if (q.Contains("Dette:")) { try { var detteQr = ParseDecimal(q.Split("Dette:")[1].Split("|")[0]); if (detteQr > 0) return true; } catch { } } return false; }
     private bool EstDansPeriode(DateTime d) { var dt = d.Date; return dt >= DateDebut.Date && dt <= DateFin.Date; }
     private bool EstAgenceFacture(Facture f, Dictionary<int,int> stockAgence, int agenceCiblee) { if (agenceCiblee == 0) return true; if (f.AgenceId == agenceCiblee) return true; if (f.FactureItems != null) { foreach (var fi in f.FactureItems) { if (stockAgence.TryGetValue(fi.AgenceStockId, out var ag) && ag == agenceCiblee) return true; } } return false; }
     private int? GetDepenseAgenceId(object d) { try { var prop = d.GetType().GetProperty("AgenceId"); if (prop == null) return null; var v = prop.GetValue(d); if (v == null) return null; return Convert.ToInt32(v); } catch { return null; } }
+
+    // --- MISE A JOUR WISUNZE DASHBOARD : HistoriquePaiements niyo isoko ya mbere, QrCodeData gusa iyo nta Historique ---
+    private string CatHistorique(HistoriquePaiement h, Dictionary<string, Facture> factureParNumero)
+    {
+        var catHist = CatMode(h.Mode ?? "");
+        if (catHist == "AUTRES" || string.IsNullOrWhiteSpace(h.Mode) || (h.Mode ?? "").ToUpperInvariant() == "MIXTE")
+        {
+            if (factureParNumero.TryGetValue(h.NumeroFacture, out var fMode))
+                catHist = CatMode(GetModeNormalise(fMode));
+            else
+                catHist = "CASH";
+        }
+        return catHist;
+    }
 
     private async Task ChargerComparaison()
     {
@@ -429,13 +474,52 @@ else
             var stocks = await Db.AgenceStocks.AsNoTracking().ToListAsync();
             var stockAgence = stocks.ToDictionary(s => s.Id, s => s.AgenceId);
             var factures = toutesFactures.Where(f => EstAgenceFacture(f, stockAgence, FiltreAgence)).ToList();
-            decimal cashVentesSeules = 0; decimal dettesPayeesCash = 0;
+            List<HistoriquePaiement> tousHistoriques = new();
+            try { tousHistoriques = await Db.HistoriquePaiements.AsNoTracking().ToListAsync(); } catch { tousHistoriques = new(); }
+            var histoParFacture = tousHistoriques.GroupBy(h => h.NumeroFacture).ToDictionary(g => g.Key, g => g.ToList());
+            var factureParNumero = toutesFactures.Where(f => !string.IsNullOrWhiteSpace(f.NumeroFacture)).GroupBy(f => f.NumeroFacture).ToDictionary(g => g.Key, g => g.First());
+            var paiementsDettesParFacture = new Dictionary<string, decimal>();
+            decimal dettesPayeesCash = 0;
+            decimal cashVentesSeules = 0;
+            foreach (var h in tousHistoriques)
+            {
+                if (!EstDansPeriode(h.DatePaiement)) continue;
+                if (FiltreAgence != 0)
+                {
+                    if (!factureParNumero.TryGetValue(h.NumeroFacture, out var fHist)) continue;
+                    if (!EstAgenceFacture(fHist, stockAgence, FiltreAgence)) continue;
+                }
+                if (CatHistorique(h, factureParNumero) == "CASH") dettesPayeesCash += h.MontantPaye;
+                if (!paiementsDettesParFacture.ContainsKey(h.NumeroFacture)) paiementsDettesParFacture[h.NumeroFacture] = 0;
+                paiementsDettesParFacture[h.NumeroFacture] += h.MontantPaye;
+            }
             foreach (var f in factures)
             {
-                var payeTotal = GetPayeFacture(f); var mode = GetModeNormalise(f); var cat = CatMode(mode); var datePaiement = GetDatePaiement(f);
-                bool aPaiementDette = APaiementDette(f); bool venteDansPeriode = EstDansPeriode(f.DateFacture); bool paiementDetteDansPeriode = aPaiementDette && EstDansPeriode(datePaiement); bool ventePayeDansPeriode = (!aPaiementDette) && venteDansPeriode;
-                if (paiementDetteDansPeriode && cat == "CASH") dettesPayeesCash += payeTotal;
-                if (ventePayeDansPeriode && cat == "CASH") cashVentesSeules += payeTotal;
+                var payeTotal = GetPayeFacture(f); var reste = GetResteDette(f); var mode = GetModeNormalise(f);
+                if (!string.IsNullOrWhiteSpace(f.NumeroFacture) && histoParFacture.TryGetValue(f.NumeroFacture, out var histoF))
+                {
+                    var payeHistoTotal = histoF.Sum(h => h.MontantPaye);
+                    if (payeHistoTotal > 0) { payeTotal = payeHistoTotal; reste = f.TotalMontant - payeHistoTotal; if (reste < 0) reste = 0; }
+                }
+                bool venteDansPeriode = EstDansPeriode(f.DateFacture);
+                decimal payeDettePeriode = 0;
+                if (!string.IsNullOrWhiteSpace(f.NumeroFacture) && paiementsDettesParFacture.TryGetValue(f.NumeroFacture, out var pdPeriode)) payeDettePeriode = pdPeriode;
+                else if (!string.IsNullOrWhiteSpace(f.NumeroFacture) && histoParFacture.ContainsKey(f.NumeroFacture)) payeDettePeriode = 0;
+                else if (f.EstDette || payeTotal > 0)
+                {
+                    var dP = GetDatePaiement(f);
+                    if (EstDansPeriode(dP) && APaiementDetteAncien(f)) payeDettePeriode = payeTotal;
+                    if (f.EstDette && payeDettePeriode > 0 && !histoParFacture.ContainsKey(f.NumeroFacture))
+                    {
+                        if (CatMode(mode) == "CASH") dettesPayeesCash += payeDettePeriode;
+                    }
+                }
+                decimal payeVente = 0;
+                bool yariIdeni = !string.IsNullOrWhiteSpace(f.NumeroFacture) && histoParFacture.ContainsKey(f.NumeroFacture);
+                if (!f.EstDette && reste <= 0 && !yariIdeni) payeVente = payeTotal;
+                string cat = CatMode(mode);
+                bool ventePayeDansPeriode = (!f.EstDette) && venteDansPeriode && !yariIdeni;
+                if (ventePayeDansPeriode && cat == "CASH") cashVentesSeules += payeVente;
             }
             CashFacturesCash = cashVentesSeules; CashAmadeniYarishwe = dettesPayeesCash;
             try { var depenses = await Db.Depenses.AsNoTracking().ToListAsync(); var depensesFiltrees = depenses.Where(d => FiltreAgence == 0 || GetDepenseAgenceId(d) == null || GetDepenseAgenceId(d) == FiltreAgence).ToList(); DepensesPeriode = depensesFiltrees.Where(d => EstDansPeriode(d.DateDepense)).Sum(d => d.Montant); } catch { DepensesPeriode = 0; }
@@ -455,6 +539,10 @@ else
             var factures = toutesFactures.Where(f => EstAgenceFacture(f, stockAgence, FiltreAgence)).ToList();
             var depensesToutes = new List<Depense>();
             try { depensesToutes = await Db.Depenses.AsNoTracking().ToListAsync(); } catch { }
+            List<HistoriquePaiement> tousHistoriques = new();
+            try { tousHistoriques = await Db.HistoriquePaiements.AsNoTracking().ToListAsync(); } catch { tousHistoriques = new(); }
+            var histoParFacture = tousHistoriques.GroupBy(h => h.NumeroFacture).ToDictionary(g => g.Key, g => g.ToList());
+            var factureParNumero = toutesFactures.Where(f => !string.IsNullOrWhiteSpace(f.NumeroFacture)).GroupBy(f => f.NumeroFacture).ToDictionary(g => g.Key, g => g.First());
             var billettagesTous = await Db.Billettages.AsNoTracking().Where(b => b.DateJour.Date >= DateDebut.Date && b.DateJour.Date <= DateFin.Date && (FiltreAgence == 0 || b.AgenceId == FiltreAgence)).ToListAsync();
             for (var d = DateDebut.Date; d <= DateFin.Date; d = d.AddDays(1))
             {
@@ -463,14 +551,28 @@ else
                 string caissierJour = billetDuJour.FirstOrDefault()?.Caissier ?? "";
                 decimal ventesCashJour = 0;
                 decimal dettesCashJour = 0;
+                foreach (var h in tousHistoriques)
+                {
+                    if (h.DatePaiement.Date != d) continue;
+                    if (FiltreAgence != 0)
+                    {
+                        if (!factureParNumero.TryGetValue(h.NumeroFacture, out var fHist)) continue;
+                        if (!EstAgenceFacture(fHist, stockAgence, FiltreAgence)) continue;
+                    }
+                    if (CatHistorique(h, factureParNumero) == "CASH") dettesCashJour += h.MontantPaye;
+                }
                 foreach (var f in factures)
                 {
-                    var payeTotal = GetPayeFacture(f);
-                    var cat = CatMode(GetModeNormalise(f));
+                    var payeTotal = GetPayeFacture(f); var reste = GetResteDette(f); var mode = GetModeNormalise(f); var cat = CatMode(mode);
+                    bool yariIdeni = !string.IsNullOrWhiteSpace(f.NumeroFacture) && histoParFacture.ContainsKey(f.NumeroFacture);
+                    if (yariIdeni)
+                    {
+                        var payeHistoTotal = histoParFacture[f.NumeroFacture].Sum(h => h.MontantPaye);
+                        if (payeHistoTotal > 0) { payeTotal = payeHistoTotal; reste = f.TotalMontant - payeHistoTotal; if (reste < 0) reste = 0; }
+                    }
                     if (cat != "CASH") continue;
-                    bool aPaiementDette = APaiementDette(f);
-                    if (aPaiementDette && GetDatePaiement(f).Date == d) dettesCashJour += payeTotal;
-                    else if (!aPaiementDette && f.DateFacture.Date == d) ventesCashJour += payeTotal;
+                    if (f.EstDette && !yariIdeni && APaiementDetteAncien(f) && GetDatePaiement(f).Date == d) dettesCashJour += payeTotal;
+                    else if (!f.EstDette && reste <= 0 && !yariIdeni && f.DateFacture.Date == d) ventesCashJour += payeTotal;
                 }
                 var depensesJour = depensesToutes.Where(x => x.DateDepense.Date == d && (FiltreAgence == 0 || GetDepenseAgenceId(x) == null || GetDepenseAgenceId(x) == FiltreAgence)).Sum(x => x.Montant);
                 decimal attenduJour = (ventesCashJour + dettesCashJour) - depensesJour;

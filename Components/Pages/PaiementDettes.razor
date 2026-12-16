@@ -84,7 +84,6 @@ else {
 <small style="color:#64748b">Facture ihinduka CASH (EstDette = false) - isohoka muri liste y'amadeni.</small>
 </div> }
 
-@* ======== GUSA ICYONGEYEKO : MODIFICATION / ANNULATION ======== *@
 <div style="background:#fff;border:1.5px solid #93c5fd;border-radius:12px;padding:14px;margin-top:16px">
 <h4 style="margin:0 0 10px;color:#1e40af">🧾 Historique - Factures yamaze kwishyurwa (kugira uhindure niba wihendutse)</h4>
 @if (!historiquePaiements.Any())
@@ -116,7 +115,6 @@ else
 </div>
 </div> }
 </div>
-@* ======== FIN ICYONGEYEKO ======== *@
 
 }
 </div></div></div>
@@ -140,7 +138,6 @@ else
     private decimal totalFacturesClient = 0;
     private decimal totalPayeClient = 0;
     private decimal profitClient = 0;
-    // ===== GUSA ICYONGEYEKO : variables za modification =====
     private List<Facture> historiquePaiements = new();
     private Facture? paiementAModifier;
     private decimal nouveauMontantPaye = 0;
@@ -168,7 +165,6 @@ else
         clientSelectionne = c; factureChoisie = null; paiementAModifier = null;
         await using var db = await DbFactory.CreateDbContextAsync();
         facturesClient = await db.Factures.Where(f => f.ClientId == c.ClientId && f.EstDette && !string.IsNullOrEmpty(f.NumeroFacture) && !f.NumeroFacture.StartsWith("MANUEL") && !f.NumeroFacture.StartsWith("DETTE") && !f.NumeroFacture.StartsWith("SAISIE")).OrderBy(f => f.Id).ToListAsync();
-        // GUSA ICYONGEYEKO : charger historique y'amafacture yishizwe
         var toutesPayees = await db.Factures.Where(f => f.ClientId == c.ClientId && !string.IsNullOrEmpty(f.NumeroFacture) && !f.NumeroFacture.StartsWith("MANUEL") && !f.NumeroFacture.StartsWith("DETTE") && !f.NumeroFacture.StartsWith("SAISIE")).OrderByDescending(f => f.Id).ToListAsync();
         historiquePaiements = toutesPayees.Where(f => GetPayeFacture(f) > 0).ToList();
         await ChargerResumeClient(c.ClientId);
@@ -182,12 +178,27 @@ else
         await using var db = await DbFactory.CreateDbContextAsync();
         var factureDb = await db.Factures.FirstOrDefaultAsync(f => f.Id == factureChoisie.Id);
         if (factureDb == null) { msg = "❌ Facture ntibonetse"; isOk = false; return; }
-                var payeAvant = GetPayeFacture(factureDb);
+        var payeAvant = GetPayeFacture(factureDb);
         var resteAvant = GetResteDette(factureDb);
         var nouveauPaye = payeAvant + resteAvant;
         var mode = ModePaiementFinal;
+        // ===== ICYONGEYEKO GUSA : bika etape - ntacyahindutse mu logique yawe =====
+        // payeIci = amahera yarishijwe muri iyi paiement gusa (ex: 150000), si cumul
+        var payeIciUnique = resteAvant;
         factureDb.QrCodeData = $"{mode}|Paye:{nouveauPaye}|Dette:0|Date:{datePaiement:yyyy-MM-dd HH:mm}|Bordereau:{numeroBordereau}";
         factureDb.EstDette = false;
+        db.HistoriquePaiements.Add(new HistoriquePaiement
+        {
+            NumeroFacture = factureDb.NumeroFacture,
+            ClientId = factureDb.ClientId,
+            ClientNom = clientSelectionne != null ? clientSelectionne.ClientNom : "",
+            TotalFacture = factureDb.TotalMontant,
+            MontantPaye = payeIciUnique,
+            ResteApres = 0,
+            Mode = mode,
+            Bordereau = numeroBordereau,
+            DatePaiement = datePaiement
+        });
         await db.SaveChangesAsync();
         msg = $"✅ Paiement {factureDb.TotalMontant:N0} BIF yinjijwe kuri {factureDb.NumeroFacture} ({ModePaiementFinal}{(modePaiement != "CASH" ? $" - Bordereau: {numeroBordereau}" : "")}) - {datePaiement:dd/MM/yyyy HH:mm} - Facture yishizwe.";
         isOk = true; factureChoisie = null; modeAutre = ""; numeroBordereau = "";
@@ -220,6 +231,8 @@ else
         await using var db = await DbFactory.CreateDbContextAsync();
         var factures = await db.Factures.Where(f => f.ClientId == clientSelectionne.ClientId && f.EstDette && !string.IsNullOrEmpty(f.NumeroFacture) && !f.NumeroFacture.StartsWith("MANUEL") && !f.NumeroFacture.StartsWith("DETTE") && !f.NumeroFacture.StartsWith("SAISIE")).OrderBy(f => f.Id).ToListAsync();
         decimal resteAPayer = montantGlobalPaye;
+        var modeGlobal = ModePaiementFinal;
+        var clientNomGlobal = clientSelectionne.ClientNom;
         foreach (var f in factures)
         {
             if (resteAPayer <= 0) break;
@@ -229,8 +242,22 @@ else
             decimal payeAvant = GetPayeFacture(f);
             decimal nouveauPaye = payeAvant + payeIci;
             decimal nouveauReste = resteFacture - payeIci;
-            f.QrCodeData = $"{ModePaiementFinal}|Paye:{nouveauPaye}|Dette:{nouveauReste}|Date:{datePaiement:yyyy-MM-dd HH:mm}|Bordereau:{numeroBordereau}";
+            f.QrCodeData = $"{modeGlobal}|Paye:{nouveauPaye}|Dette:{nouveauReste}|Date:{datePaiement:yyyy-MM-dd HH:mm}|Bordereau:{numeroBordereau}";
             if (nouveauReste <= 0) f.EstDette = false;
+            // ===== ICYONGEYEKO GUSA : bika etape - payeIci ni shyura ry'uyu munsi gusa =====
+            // Ex: Facture 1 - 5000, hanyuma 150000 - bizobikwa nk'amashema 2 atandukanye
+            db.HistoriquePaiements.Add(new HistoriquePaiement
+            {
+                NumeroFacture = f.NumeroFacture,
+                ClientId = f.ClientId,
+                ClientNom = clientNomGlobal,
+                TotalFacture = f.TotalMontant,
+                MontantPaye = payeIci,
+                ResteApres = nouveauReste,
+                Mode = modeGlobal,
+                Bordereau = numeroBordereau,
+                DatePaiement = datePaiement
+            });
             resteAPayer -= payeIci;
         }
         await db.SaveChangesAsync();
@@ -239,7 +266,6 @@ else
         await ChargerDettes();
         if (clientSelectionne != null) await SelectionnerClient(clientSelectionne);
     }
-    // ===== GUSA ICYONGEYEKO : 3 methodes za modification / annulation =====
     private void CommencerModification(Facture f)
     {
         paiementAModifier = f;
@@ -248,7 +274,6 @@ else
         nouveauModeAutre = "";
         nouveauBordereau = "";
         nouvelleDatePaiement = DateTime.Now;
-        // Soma mode / bordereau muri QrCodeData niba ihari
         if (!string.IsNullOrEmpty(f.QrCodeData))
         {
             var modePart = f.QrCodeData.Split("|")[0].Trim();
@@ -270,9 +295,27 @@ else
         await using var db = await DbFactory.CreateDbContextAsync();
         var factureDb = await db.Factures.FirstOrDefaultAsync(f => f.Id == paiementAModifier.Id);
         if (factureDb == null) { msg = "❌ Facture ntibonetse"; isOk = false; return; }
+        var payeAvantModif = GetPayeFacture(factureDb);
         decimal nouveauReste = factureDb.TotalMontant - nouveauMontantPaye;
         factureDb.QrCodeData = $"{modeFinal}|Paye:{nouveauMontantPaye}|Dette:{nouveauReste}|Date:{nouvelleDatePaiement:yyyy-MM-dd HH:mm}|Bordereau:{nouveauBordereau}";
         factureDb.EstDette = nouveauReste > 0;
+        // ===== ICYONGEYEKO GUSA : bika correction nk'etape - delta gusa =====
+        var deltaModif = nouveauMontantPaye - payeAvantModif;
+        if (deltaModif != 0)
+        {
+            db.HistoriquePaiements.Add(new HistoriquePaiement
+            {
+                NumeroFacture = factureDb.NumeroFacture,
+                ClientId = factureDb.ClientId,
+                ClientNom = clientSelectionne.ClientNom,
+                TotalFacture = factureDb.TotalMontant,
+                MontantPaye = deltaModif,
+                ResteApres = nouveauReste,
+                Mode = modeFinal,
+                Bordereau = nouveauBordereau,
+                DatePaiement = nouvelleDatePaiement
+            });
+        }
         await db.SaveChangesAsync();
         msg = $"✅ Paiement yahinduwe kuri {factureDb.NumeroFacture} : Payé {nouveauMontantPaye:N0} BIF, Reste {nouveauReste:N0} BIF ({modeFinal}) - {nouvelleDatePaiement:dd/MM/yyyy HH:mm}";
         isOk = true; paiementAModifier = null;
@@ -284,8 +327,25 @@ else
         await using var db = await DbFactory.CreateDbContextAsync();
         var factureDb = await db.Factures.FirstOrDefaultAsync(x => x.Id == f.Id);
         if (factureDb == null) { msg = "❌ Facture ntibonetse"; isOk = false; return; }
+        var payeAvantAnnul = GetPayeFacture(factureDb);
         factureDb.QrCodeData = $"CASH|Paye:0|Dette:{factureDb.TotalMontant}|Date:{DateTime.Now:yyyy-MM-dd HH:mm}|Bordereau:";
         factureDb.EstDette = true;
+        // ===== ICYONGEYEKO GUSA : bika annulation nk'etape =====
+        if (payeAvantAnnul > 0)
+        {
+            db.HistoriquePaiements.Add(new HistoriquePaiement
+            {
+                NumeroFacture = factureDb.NumeroFacture,
+                ClientId = factureDb.ClientId,
+                ClientNom = clientSelectionne != null ? clientSelectionne.ClientNom : "",
+                TotalFacture = factureDb.TotalMontant,
+                MontantPaye = -payeAvantAnnul,
+                ResteApres = factureDb.TotalMontant,
+                Mode = "ANNULATION",
+                Bordereau = "",
+                DatePaiement = DateTime.Now
+            });
+        }
         await db.SaveChangesAsync();
         msg = $"↩ Paiement yahanaguwe kuri {factureDb.NumeroFacture} - Facture yasubiye mu madeni : {factureDb.TotalMontant:N0} BIF";
         isOk = true; paiementAModifier = null;
