@@ -1,0 +1,210 @@
+@page "/export-database"
+@rendermode InteractiveServer
+@using Microsoft.Data.SqlClient
+@using Microsoft.EntityFrameworkCore
+@inject IConfiguration Config
+@inject IJSRuntime JS
+
+<PageTitle>Export Database</PageTitle>
+
+<div style="min-height:100vh;background:#eef2f7;padding:20px;font-family:'Segoe UI',system-ui,sans-serif">
+<div style="max-width:700px;margin:0 auto">
+<div style="background:linear-gradient(135deg,#0b3d1e,#14532d,#16a34a);color:#fff;padding:22px;border-radius:20px;">
+<h2 style="margin:0">💾 Exportation - Database Yose</h2>
+<small>Factures • Clients • Stock • Depenses • Billettage • Historique — vyose mu fichier imwe</small>
+</div>
+
+<div style="background:#fff;border-radius:18px;padding:22px;margin-top:16px;box-shadow:0 4px 14px rgba(0,0,0,.05);text-align:center;">
+<p style="color:#64748b;">Kanda bouton — application igahita ikora copie ya database yose, ikayimanura.</p>
+
+<button @onclick="ExporterDatabase" disabled="@enCours"
+    style="background:@(enCours ? "#94a3b8" : "#16a34a");color:#fff;border:none;padding:16px 32px;border-radius:14px;font-weight:800;font-size:17px;cursor:pointer;">
+    @(enCours ? "⏳ Biriko birakora exportation..." : "📥 EXPORTER DATABASE YOSE")
+</button>
+<button @onclick="ExporterSql" disabled="@enCours"
+    style="background:#0b3d1e;color:#fff;border:none;padding:16px 32px;border-radius:14px;font-weight:800;font-size:17px;cursor:pointer;margin-top:10px;">
+    📄 EXPORTER EN FICHIER .SQL (Iyuguruka)
+</button>
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div style="margin-top:16px;padding:12px;border-radius:12px;background:@(estErreur ? "#fef2f2" : "#f0fdf4");color:@(estErreur ? "#991b1b" : "#14532d");font-weight:700;">@message</div>
+}
+@if (!string.IsNullOrWhiteSpace(nomFichier))
+{
+    <div style="margin-top:10px;color:#64748b;font-size:13px;">Fichier : <b>@nomFichier</b> — Taille : <b>@tailleFichier</b></div>
+}
+</div>
+</div>
+</div>
+
+@code {
+    private bool enCours = false;
+    private bool estErreur = false;
+    private string message = "";
+    private string nomFichier = "";
+    private string tailleFichier = "";
+
+    private async Task ExporterDatabase()
+    {
+        enCours = true; estErreur = false; message = ""; nomFichier = ""; tailleFichier = "";
+        StateHasChanged();
+        try
+        {
+            // 1. Connection string — nka iyo AppDbContext ikoresha
+            var connStr = Config.GetConnectionString("DefaultConnection")
+                ?? Config["ConnectionStrings:DefaultConnection"]
+                ?? Config["DefaultConnection"]
+                ?? "";
+            if (string.IsNullOrWhiteSpace(connStr))
+                throw new Exception("Connection string ntiboneka muri appsettings.json");
+
+            var builder = new SqlConnectionStringBuilder(connStr);
+            var dbName = builder.InitialCatalog;
+            if (string.IsNullOrWhiteSpace(dbName))
+                throw new Exception("Izina rya database ntiriboneka muri connection string");
+
+            // 2. Aho fichier izobikwa — muri dossier ya app
+            var dossierExport = @"C:\JacksonBackups";
+Directory.CreateDirectory(dossierExport);
+            var horodatage = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
+            var fichierBak = Path.Combine(dossierExport, $"JacksonBusinessCenter_{horodatage}.bak");
+            nomFichier = Path.GetFileName(fichierBak);
+
+            // 3. BACKUP DATABASE — copie yose mu fichier imwe
+            await using var conn = new SqlConnection(connStr);
+            await conn.OpenAsync();
+            var sqlBackup = $"BACKUP DATABASE [{dbName}] TO DISK = @chemin WITH INIT, FORMAT";
+            await using var cmd = new SqlCommand(sqlBackup, conn);
+            cmd.Parameters.AddWithValue("@chemin", fichierBak);
+            cmd.CommandTimeout = 600; // 10 min — database nini irashobora gufata akanya
+            await cmd.ExecuteNonQueryAsync();
+
+            // 4. Soma fichier, yimanure kuri navigateur
+            var bytes = await File.ReadAllBytesAsync(fichierBak);
+            tailleFichier = (bytes.Length / 1024.0 / 1024.0).ToString("N1") + " MB";
+            var base64 = Convert.ToBase64String(bytes);
+            await JS.InvokeVoidAsync("eval", $@"
+                var a = document.createElement('a');
+                a.href = 'data:application/octet-stream;base64,{base64}';
+                a.download = '{nomFichier}';
+                document.body.appendChild(a); a.click(); a.remove();
+            ");
+
+            message = "✅ Exportation vyagenze neza! Fichier yamanuwe: " + nomFichier;
+        }
+        catch (Exception ex)
+        {
+            estErreur = true;
+            message = "❌ Erreur: " + ex.Message;
+        }
+        finally
+        {
+            enCours = false;
+            StateHasChanged();
+        }
+    }
+   private async Task ExporterSql()
+{
+    enCours = true; estErreur = false; message = "";
+    StateHasChanged();
+    try
+    {
+        var connStr = Config.GetConnectionString("DefaultConnection")
+            ?? Config["ConnectionStrings:DefaultConnection"]
+            ?? Config["DefaultConnection"] ?? "";
+        var builder = new SqlConnectionStringBuilder(connStr);
+        var dbName = builder.InitialCatalog;
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"-- Export JacksonBusinessCenter - {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"-- Database: {dbName}");
+        sb.AppendLine($"USE [{dbName}];");
+        sb.AppendLine("GO");
+        sb.AppendLine();
+
+        await using var conn = new SqlConnection(connStr);
+        await conn.OpenAsync();
+
+        // Liste ya tables zose
+        var tables = new List<string>();
+        await using (var cmdTables = new SqlCommand(
+            "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME", conn))
+        await using (var rdr = await cmdTables.ExecuteReaderAsync())
+        {
+            while (await rdr.ReadAsync()) tables.Add(rdr.GetString(0));
+        }
+
+        foreach (var table in tables)
+        {
+            sb.AppendLine($"-- ================= TABLE: {table} =================");
+
+            // Colonnes
+            var cols = new List<(string Name, string Type)>();
+            await using (var cmdCols = new SqlCommand(
+                "SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = @t ORDER BY ORDINAL_POSITION", conn))
+            {
+                cmdCols.Parameters.AddWithValue("@t", table);
+                await using var rdr = await cmdCols.ExecuteReaderAsync();
+                while (await rdr.ReadAsync()) cols.Add((rdr.GetString(0), rdr.GetString(1)));
+            }
+            if (cols.Count == 0) continue;
+
+            var colNames = string.Join(", ", cols.Select(c => $"[{c.Name}]"));
+
+            // Données — ligne ku ligne
+            await using (var cmdData = new SqlCommand($"SELECT {colNames} FROM [{table}]", conn))
+            await using (var rdr = await cmdData.ExecuteReaderAsync())
+            {
+                int nb = 0;
+                while (await rdr.ReadAsync())
+                {
+                    var vals = new List<string>();
+                    for (int i = 0; i < cols.Count; i++)
+                    {
+                        if (rdr.IsDBNull(i)) { vals.Add("NULL"); continue; }
+                        var type = cols[i].Type.ToLower();
+                        var v = rdr.GetValue(i);
+                        if (type.Contains("char") || type.Contains("text") || type.Contains("nchar"))
+                            vals.Add("N'" + v.ToString()!.Replace("'", "''") + "'");
+                        else if (type.Contains("date") || type.Contains("time"))
+                            vals.Add("'" + Convert.ToDateTime(v).ToString("yyyy-MM-dd HH:mm:ss.fff") + "'");
+                        else if (type.Contains("bit"))
+                            vals.Add(Convert.ToBoolean(v) ? "1" : "0");
+                        else if (type.Contains("decimal") || type.Contains("numeric") || type.Contains("money"))
+                            vals.Add(Convert.ToDecimal(v).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        else if (type.Contains("int") || type.Contains("float") || type.Contains("real"))
+                            vals.Add(Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture)!);
+                        else if (type.Contains("uniqueidentifier"))
+                            vals.Add("'" + v.ToString() + "'");
+                        else
+                            vals.Add("N'" + v.ToString()!.Replace("'", "''") + "'");
+                    }
+                    sb.AppendLine($"INSERT INTO [{table}] ({colNames}) VALUES ({string.Join(", ", vals)});");
+                    nb++;
+                }
+                sb.AppendLine($"-- {nb} lignes - {table}");
+                sb.AppendLine();
+            }
+        }
+
+        var nomSql = $"JacksonBusinessCenter_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.sql";
+        var bytes = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
+        var base64 = Convert.ToBase64String(bytes);
+        await JS.InvokeVoidAsync("eval", $@"
+            var a = document.createElement('a');
+            a.href = 'data:text/plain;base64,{base64}';
+            a.download = '{nomSql}';
+            document.body.appendChild(a); a.click(); a.remove();
+        ");
+        nomFichier = nomSql;
+        tailleFichier = (bytes.Length / 1024.0).ToString("N1") + " KB";
+        message = "✅ Exportation .SQL vyagenze neza! Fichier yamanuwe: " + nomSql;
+    }
+    catch (Exception ex)
+    {
+        estErreur = true;
+        message = "❌ Erreur: " + ex.Message;
+    }
+    finally { enCours = false; StateHasChanged(); }
+} 
+}
